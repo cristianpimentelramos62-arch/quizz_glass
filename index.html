@@ -1,1 +1,3796 @@
-hi
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#07070f">
+<title>Quiz Glass</title>
+<style>
+:root{
+  --bg:#07070f;
+  --tx:#f4f6ff;
+  --mu:rgba(244,246,255,.68);
+  --gl:rgba(255,255,255,.09);
+  --gb:rgba(255,255,255,.22);
+  --ok:#5ef2b0;
+  --ko:#ff7a90;
+  --ac:#8ab4ff;
+  --c1:#5b4bff;
+  --c2:#00b7c9;
+  --c3:#ff4fa3;
+  --card-min:150px;
+  --card-pad:16px;
+  --card-ic:30px;
+  --card-fs:15px;
+  color-scheme:dark;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px)
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--tx);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",system-ui,sans-serif;
+  min-height:100vh;
+  overflow-x:hidden;
+  transition:background-color .35s ease,color .35s ease
+}
+body.light-ui{color-scheme:light}
+
+/* Blobs luminosos animados de fondo */
+.blob{
+  position:fixed;
+  border-radius:50%;
+  filter:blur(75px);
+  opacity:.55;
+  z-index:0;
+  animation:fl 18s ease-in-out infinite alternate;
+  pointer-events:none;
+  transition:background .45s ease,opacity .45s ease
+}
+.b1{width:46vmax;height:46vmax;background:var(--c1);top:-12vmax;left:-10vmax}
+.b2{width:40vmax;height:40vmax;background:var(--c2);bottom:-12vmax;right:-8vmax;animation-delay:-6s}
+.b3{width:30vmax;height:30vmax;background:var(--c3);top:35%;left:45%;opacity:.35;animation-delay:-11s}
+@keyframes fl{to{transform:translate(8vmax,6vmax) scale(1.15)}}
+
+main{position:relative;z-index:1;max-width:860px;margin:0 auto;padding:22px 16px 132px}
+.glass{
+  background:var(--gl);
+  backdrop-filter:blur(26px) saturate(1.5);
+  -webkit-backdrop-filter:blur(26px) saturate(1.5);
+  border:1px solid var(--gb);
+  border-radius:26px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.32),0 12px 40px rgba(0,0,0,.35);
+  transition:background .35s ease,border-color .35s ease,box-shadow .35s ease
+}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+h1{font-size:28px;margin:0;letter-spacing:-.5px}
+h2{margin:0 0 8px;font-size:21px}
+.mu{color:var(--mu);font-size:14px}
+button{font:inherit;color:var(--tx);cursor:pointer}
+.btn{
+  background:rgba(255,255,255,.11);
+  border:1px solid var(--gb);
+  border-radius:999px;
+  padding:10px 18px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.28);
+  transition:.2s
+}
+.btn:hover{background:rgba(255,255,255,.2)}
+.btn.pri{background:linear-gradient(135deg,color-mix(in srgb,var(--ac) 55%,transparent),color-mix(in srgb,var(--c1) 55%,transparent))}
+.btn.bulk{background:linear-gradient(135deg,color-mix(in srgb,var(--c2) 42%,transparent),color-mix(in srgb,var(--ok) 32%,transparent));border-color:color-mix(in srgb,var(--ok) 45%,var(--gb))}
+.btn.mix{background:linear-gradient(135deg,color-mix(in srgb,var(--c3) 45%,transparent),color-mix(in srgb,var(--ac) 42%,transparent));border-color:color-mix(in srgb,var(--ac) 50%,var(--gb))}
+.btn.danger{background:rgba(255,122,144,.2);border-color:rgba(255,122,144,.45);color:#ffb3c0}
+.btn:disabled{opacity:.5;cursor:wait}
+
+/* Barra superior simple de racha diaria (solo cantidad de días) */
+.streak-bar{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  padding:11px 16px;
+  margin-bottom:14px;
+  border-radius:999px
+}
+.streak-main{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  font-weight:700;
+  font-size:15px
+}
+.streak-sub{
+  font-size:12.5px;
+  color:var(--mu)
+}
+
+/* Círculo flotante grande de nivel infinito con cambio dinámico de color */
+#lvlCircle{
+  --lvl-h1:245;
+  --lvl-h2:283;
+  --lvl-glow:hsla(245,88%,62%,.45);
+  position:fixed;
+  right:16px;
+  top:calc(18px + env(safe-area-inset-top,0px));
+  z-index:4;
+  width:72px;
+  height:72px;
+  border-radius:50%;
+  border:2px solid hsla(var(--lvl-h1),92%,78%,.78);
+  background:radial-gradient(circle at 30% 25%,
+    hsla(var(--lvl-h2),90%,66%,.78),
+    hsla(var(--lvl-h1),82%,46%,.86) 72%,
+    rgba(10,12,26,.9));
+  backdrop-filter:blur(18px) saturate(1.6);
+  -webkit-backdrop-filter:blur(18px) saturate(1.6);
+  box-shadow:inset 0 2px 3px rgba(255,255,255,.45),0 10px 28px var(--lvl-glow);
+  display:inline-flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  line-height:1;
+  transition:background .45s ease,border-color .45s ease,box-shadow .45s ease,transform .25s ease
+}
+#lvlCircle:hover{transform:scale(1.05)}
+#lvlCircle .lvl-num{font-size:25px;font-weight:800;letter-spacing:-.6px;text-shadow:0 2px 8px rgba(0,0,0,.38)}
+#lvlCircle .lvl-cap{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;opacity:.92;margin-top:3px}
+#lvlCircle.lvl-up-anim{animation:lvlPop .75s cubic-bezier(.22,1,.36,1)}
+@keyframes lvlPop{
+  0%{transform:scale(1)}
+  35%{transform:scale(1.22) rotate(-6deg)}
+  70%{transform:scale(.95) rotate(4deg)}
+  100%{transform:scale(1) rotate(0deg)}
+}
+body.playing #lvlCircle{display:none}
+
+/* Selector de vista por iconos: filas, cuadrados grandes, medianos y pequeños */
+.toolbar-sub{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  flex-wrap:wrap;
+  margin-bottom:16px
+}
+.view-switcher{
+  display:inline-flex;
+  align-items:center;
+  gap:4px;
+  padding:4px;
+  border-radius:999px;
+  background:rgba(255,255,255,.08);
+  border:1px solid var(--gb)
+}
+.vbtn{
+  width:38px;
+  height:34px;
+  border-radius:999px;
+  border:1px solid transparent;
+  background:transparent;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  padding:0;
+  transition:.2s
+}
+.vbtn:hover{background:rgba(255,255,255,.14)}
+.vbtn.active{
+  background:color-mix(in srgb,var(--ac) 34%,rgba(255,255,255,.16));
+  border-color:color-mix(in srgb,var(--ac) 70%,#fff);
+  box-shadow:0 2px 10px rgba(0,0,0,.25)
+}
+.vbtn svg{width:18px;height:18px;display:block;fill:currentColor}
+
+/* Modos de visualización de carpetas */
+.folders-wrap.mode-sq-small{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(108px,1fr));
+  gap:12px
+}
+.folders-wrap.mode-sq-medium{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(150px,1fr));
+  gap:16px
+}
+.folders-wrap.mode-sq-large{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(196px,1fr));
+  gap:20px
+}
+.folders-wrap.mode-rows{
+  display:flex;
+  flex-direction:column;
+  gap:10px
+}
+
+.f-item .up{display:flex;justify-content:flex-end;margin-bottom:6px;gap:6px}
+.f-item .up button{width:32px;height:32px;border-radius:50%;font-size:14px;line-height:1;padding:0;display:inline-flex;align-items:center;justify-content:center}
+
+.card{
+  position:relative;
+  overflow:hidden;
+  aspect-ratio:1/1;
+  min-height:0;
+  display:flex;
+  flex-direction:column;
+  justify-content:space-between;
+  padding:var(--card-pad);
+  background:rgba(255,255,255,.05);
+  backdrop-filter:blur(8px);
+  -webkit-backdrop-filter:blur(8px);
+  cursor:pointer;
+  transition:.25s;
+  width:100%;
+  text-align:left
+}
+.card:hover{transform:translateY(-3px);border-color:color-mix(in srgb,var(--ac) 65%,#fff);background:rgba(255,255,255,.12)}
+.card.has-fimg{background:rgba(10,12,24,.38)}
+.card .fbg{
+  position:absolute;inset:0;
+  background-size:cover;background-position:center;
+  opacity:.46;z-index:0;pointer-events:none
+}
+.card .fscrim{
+  position:absolute;inset:0;
+  background:linear-gradient(180deg,rgba(8,10,20,.24),rgba(8,10,20,.72));
+  z-index:0;pointer-events:none
+}
+.card > *:not(.fbg):not(.fscrim){position:relative;z-index:1}
+.card .ic{font-size:var(--card-ic);line-height:1}
+.card b{display:block;font-size:var(--card-fs);line-height:1.25;word-break:break-word;text-shadow:0 1px 6px rgba(0,0,0,.45)}
+
+.folders-wrap.mode-sq-small{--card-pad:12px;--card-ic:24px;--card-fs:13px}
+.folders-wrap.mode-sq-small .f-item .up button{width:28px;height:28px;font-size:12px}
+
+.folders-wrap.mode-sq-large{--card-pad:20px;--card-ic:38px;--card-fs:17px}
+.folders-wrap.mode-sq-large .f-item .up button{width:36px;height:36px;font-size:15px}
+
+/* Estilo en filas */
+.folders-wrap.mode-rows .f-item{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  padding:10px 14px;
+  border-radius:20px;
+  background:var(--gl);
+  backdrop-filter:blur(22px) saturate(1.4);
+  -webkit-backdrop-filter:blur(22px) saturate(1.4);
+  border:1px solid var(--gb);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.26),0 8px 24px rgba(0,0,0,.28)
+}
+.folders-wrap.mode-rows .card{
+  aspect-ratio:auto;
+  flex:1;
+  min-width:0;
+  flex-direction:row;
+  align-items:center;
+  justify-content:flex-start;
+  gap:12px;
+  padding:6px 8px;
+  background:transparent;
+  border:none;
+  backdrop-filter:none;
+  -webkit-backdrop-filter:none;
+  box-shadow:none;
+  overflow:visible
+}
+.folders-wrap.mode-rows .card:hover{transform:none;background:transparent}
+.folders-wrap.mode-rows .card .ic{font-size:24px;flex-shrink:0}
+.folders-wrap.mode-rows .card b{font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.folders-wrap.mode-rows .up{margin-bottom:0;flex-shrink:0}
+
+/* Círculos Liquid Glass de Recientes con solo la letra inicial */
+.recents-row{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  flex-wrap:wrap;
+  margin-top:10px
+}
+.lg-initial-circle{
+  width:50px;
+  height:50px;
+  border-radius:50%;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  font-size:19px;
+  font-weight:800;
+  letter-spacing:-.3px;
+  color:var(--tx);
+  background:radial-gradient(circle at 30% 25%,rgba(255,255,255,.30),rgba(255,255,255,.07) 68%);
+  backdrop-filter:blur(22px) saturate(1.65);
+  -webkit-backdrop-filter:blur(22px) saturate(1.65);
+  border:1px solid rgba(255,255,255,.38);
+  box-shadow:inset 0 2px 3px rgba(255,255,255,.45),inset 0 -3px 8px rgba(0,0,0,.25),0 10px 24px rgba(0,0,0,.28);
+  transition:transform .2s ease,background .2s ease,border-color .2s ease
+}
+.lg-initial-circle:hover{
+  transform:translateY(-2px) scale(1.05);
+  border-color:color-mix(in srgb,var(--ac) 75%,#fff);
+  background:radial-gradient(circle at 30% 25%,color-mix(in srgb,var(--ac) 45%,rgba(255,255,255,.32)),rgba(255,255,255,.10) 72%)
+}
+
+.list{display:flex;flex-direction:column;gap:12px}
+.row{padding:16px 20px;display:flex;justify-content:space-between;align-items:center;gap:10px;cursor:pointer;transition:.2s}
+.row:hover{background:rgba(255,255,255,.13)}
+.panel{padding:24px}
+.opt{display:block;width:100%;text-align:left;margin:10px 0;padding:14px 16px;border-radius:18px;background:rgba(255,255,255,.07);border:1px solid var(--gb);transition:.2s;line-height:1.4}
+.opt:hover:not(:disabled){background:rgba(255,255,255,.16)}
+.opt.ok{background:rgba(94,242,176,.22);border-color:var(--ok)}
+.opt.ko{background:rgba(255,122,144,.22);border-color:var(--ko)}
+.bar{height:6px;border-radius:9px;background:rgba(255,255,255,.12);overflow:hidden;margin-bottom:16px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--ac),var(--c3));transition:.3s}
+.fb{margin-top:14px;padding:14px 16px;border-radius:16px;background:rgba(255,255,255,.08);border:1px solid var(--gb);font-size:15px;line-height:1.45}
+.big{font-size:60px;font-weight:700;margin:10px 0}
+.back{margin-bottom:14px}
+.ov{position:fixed;inset:0;z-index:5;background:rgba(0,0,0,.62);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:16px}
+.ov .panel{width:100%;max-width:560px;max-height:88vh;overflow:auto;background:color-mix(in srgb,var(--bg) 88%,#141628)}
+input[type=text],input[type=password],input[type=url],input[type=number],input[type=date],textarea,select{width:100%;margin:6px 0 12px;padding:12px 14px;border-radius:14px;border:1px solid var(--gb);background:rgba(255,255,255,.08);color:var(--tx);font:inherit}
+select{background:color-mix(in srgb,var(--bg) 82%,#1c1e36)}
+textarea{min-height:150px;resize:vertical}
+label{font-size:14px;color:var(--mu);display:block}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:9;padding:12px 20px;max-width:90vw;background:color-mix(in srgb,var(--bg) 88%,#181a2e);text-align:center}
+
+#bgimg{position:fixed;inset:0;z-index:0;background-size:cover;background-position:center;display:none;pointer-events:none;transition:opacity .35s ease}
+#bgimg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,color-mix(in srgb,var(--bg) 42%,transparent),color-mix(in srgb,var(--bg) 62%,transparent))}
+body.hasbg .blob{opacity:.28}
+
+/* Botón flotante de configuración */
+#cfg{position:fixed;right:16px;bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:4;width:50px;height:50px;border-radius:50%;font-size:22px;cursor:pointer;color:var(--tx);display:inline-flex;align-items:center;justify-content:center;transition:.25s}
+body.playing #cfg{top:calc(18px + env(safe-area-inset-top,0px));bottom:auto;right:16px;width:44px;height:44px;font-size:19px}
+
+/* Cuadrado flotante de Aleatorio */
+#rndFloat{position:fixed;right:16px;bottom:calc(80px + env(safe-area-inset-bottom,0px));z-index:4;width:50px;height:50px;border-radius:16px;font-size:22px;cursor:pointer;color:var(--tx);display:inline-flex;align-items:center;justify-content:center;background:linear-gradient(135deg,color-mix(in srgb,var(--c3) 48%,transparent),color-mix(in srgb,var(--ac) 48%,transparent));border:1px solid color-mix(in srgb,var(--ac) 55%,#fff);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 12px 32px rgba(0,0,0,.38);transition:.25s}
+#rndFloat:hover{transform:translateY(-2px);filter:brightness(1.08)}
+body.playing #rndFloat{display:none}
+
+.q-advance{cursor:pointer;border-radius:14px;padding:6px 8px;margin:-6px -8px 8px;transition:.2s}
+.q-advance:hover{background:rgba(255,255,255,.07)}
+.q-advance.ready{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ac) 55%,transparent)}
+
+.pill{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;font-size:12px;background:rgba(94,242,176,.15);border:1px solid rgba(94,242,176,.4);color:#5ef2b0;cursor:pointer}
+.pill.warn{background:rgba(255,193,102,.15);border-color:rgba(255,193,102,.4);color:#ffd180}
+.pill.sync{background:color-mix(in srgb,var(--ac) 18%,transparent);border-color:color-mix(in srgb,var(--ac) 45%,transparent);color:var(--ac);cursor:pointer}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{background:rgba(255,255,255,.08);border:1px solid var(--gb);border-radius:999px;padding:6px 12px;font-size:12.5px}
+.chip:hover{background:rgba(255,255,255,.18)}
+.codebox{background:rgba(0,0,0,.42);border:1px solid var(--gb);border-radius:14px;padding:12px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;line-height:1.45;white-space:pre-wrap;color:#d8e4ff;margin:8px 0 12px}
+.tag-err{display:inline-block;font-size:11px;padding:3px 9px;border-radius:999px;background:rgba(255,122,144,.18);border:1px solid rgba(255,122,144,.4);color:#ff9eb0;margin-bottom:8px}
+.tag-new{display:inline-block;font-size:11px;padding:3px 9px;border-radius:999px;background:rgba(94,242,176,.16);border:1px solid rgba(94,242,176,.38);color:#7cf7c2;margin-bottom:8px}
+.palette-preview{display:flex;align-items:center;gap:8px;margin:6px 0 14px;padding:10px 12px;border-radius:16px;background:rgba(255,255,255,.06);border:1px solid var(--gb);flex-wrap:wrap}
+.swatch{width:28px;height:28px;border-radius:999px;border:1px solid rgba(255,255,255,.45);box-shadow:0 2px 8px rgba(0,0,0,.35)}
+
+.mode-grid{display:grid;grid-template-columns:1fr;gap:10px;margin:12px 0 16px}
+.mode-card{
+  text-align:left;padding:14px 16px;border-radius:18px;
+  background:rgba(255,255,255,.07);border:1px solid var(--gb);
+  transition:.2s;display:flex;flex-direction:column;gap:4px
+}
+.mode-card:hover{background:rgba(255,255,255,.15);border-color:color-mix(in srgb,var(--ac) 65%,#fff);transform:translateY(-1px)}
+.mode-card b{font-size:15.5px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.rec-pill{font-size:11.5px;padding:3px 9px;border-radius:999px;background:color-mix(in srgb,var(--ac) 20%,transparent);border:1px solid color-mix(in srgb,var(--ac) 50%,transparent);color:var(--ac)}
+.tbar{height:8px;border-radius:999px;background:rgba(255,255,255,.12);overflow:hidden;margin-bottom:14px}
+.tbar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,var(--ok),var(--ac),var(--c3));transform-origin:left center;transition:none}
+
+#retryFloat{
+  position:fixed;right:74px;top:calc(18px + env(safe-area-inset-top,0px));
+  z-index:4;width:44px;height:44px;border-radius:50%;font-size:20px;
+  cursor:pointer;color:var(--tx);display:none;align-items:center;justify-content:center;
+  transition:.25s
+}
+body.playing #retryFloat{display:inline-flex}
+#retryFloat:hover{background:rgba(255,255,255,.2)}
+
+.row-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.mouse-play-btn{
+  width:38px;height:38px;border-radius:50%;
+  border:1px solid color-mix(in srgb,var(--ac) 65%,#fff);
+  background:linear-gradient(135deg,color-mix(in srgb,var(--ac) 52%,transparent),color-mix(in srgb,var(--c1) 52%,transparent));
+  display:inline-flex;align-items:center;justify-content:center;padding:0;flex-shrink:0;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 6px 18px rgba(0,0,0,.28);
+  transition:.2s
+}
+.mouse-play-btn:hover{transform:scale(1.08);filter:brightness(1.1)}
+.mouse-play-btn svg{width:18px;height:18px;fill:currentColor;display:block}
+
+.lvl-list{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.lvl-item{
+  display:flex;justify-content:space-between;align-items:center;gap:10px;
+  padding:12px 14px;border-radius:16px;
+  background:rgba(255,255,255,.07);border:1px solid var(--gb);
+  cursor:pointer;transition:.2s
+}
+.lvl-item.full-item{
+  background:linear-gradient(135deg,color-mix(in srgb,var(--ac) 20%,transparent),color-mix(in srgb,var(--c1) 18%,transparent));
+  border-color:color-mix(in srgb,var(--ac) 55%,var(--gb))
+}
+.lvl-item:hover{background:rgba(255,255,255,.15);border-color:color-mix(in srgb,var(--ac) 65%,#fff)}
+.lvl-del-btn{
+  width:32px;height:32px;border-radius:50%;
+  border:1px solid rgba(255,122,144,.42);background:rgba(255,122,144,.14);
+  color:#ffb3c0;font-size:13px;display:inline-flex;align-items:center;justify-content:center;
+  padding:0;flex-shrink:0;transition:.2s
+}
+.lvl-del-btn:hover{background:rgba(255,122,144,.28);border-color:#ff7a90}
+
+.theme-shop-grid{display:grid;grid-template-columns:1fr;gap:10px;margin:10px 0 16px}
+.theme-shop-card{
+  padding:14px;border-radius:18px;
+  background:rgba(255,255,255,.06);border:1px solid var(--gb);
+  display:flex;flex-direction:column;gap:10px
+}
+.theme-shop-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.theme-mode-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.event-card{
+  padding:12px 14px;border-radius:16px;
+  background:rgba(255,255,255,.06);border:1px solid var(--gb);
+  display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap
+}
+.event-thumb{
+  width:46px;height:46px;border-radius:12px;
+  background-size:cover;background-position:center;
+  border:1px solid var(--gb);flex-shrink:0
+}
+</style>
+</head>
+<body>
+<div id="bgimg"></div>
+<div class="blob b1"></div>
+<div class="blob b2"></div>
+<div class="blob b3"></div>
+
+<main id="app">
+  <div class="glass panel">
+    <h2>Quiz Glass</h2>
+    <p class="mu">Listo para jugar.</p>
+  </div>
+</main>
+
+<button id="rndFloat" onclick="playRandomQuiz()" title="Cuestionario aleatorio (un juego aleatorio de cualquier carpeta)">🎲</button>
+<button id="lvlCircle" onclick="showXpToast()" title="Nivel actual y puntos de experiencia">
+  <span class="lvl-num" id="lvlCircleNum">1</span>
+  <span class="lvl-cap">Nivel</span>
+</button>
+<button class="glass" id="retryFloat" onclick="restartWholeRound()" title="Intentar otra vez toda la ronda desde cero">↺</button>
+<button class="glass" id="cfg" onclick="settingsModal()" title="Temas, claro/oscuro, eventos y ajustes">⚙️</button>
+<div id="modal"></div>
+
+<script>
+const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbzXCq5FA1oUm7H_YYHd_qpkcmhGryBlpBbLKYCV9-SJ24lvQkvzMYw0lE6-nLv6FcEJfA/exec';
+const DEFAULT_COUNT = 30;
+const MASTER_PIN = '0104';
+const STORAGE_KEY = 'qg_accounts_v13';
+const CACHE_KEY = 'qg_drive_cache_v2';
+const RECORDS_KEY = 'qg_records_v1';
+const FOLDER_CUSTOM_KEY = 'qg_folder_custom_v1';
+const XP_STORAGE_KEY = 'qg_xp_progress_v1';
+
+// Catálogo de temas desbloqueables con XP (cada uno soporta modo claro y oscuro)
+const THEMES = {
+  aurora: {
+    label: 'Aurora',
+    xpCost: 0,
+    dark: { c1: '#5b4bff', c2: '#00b7c9', c3: '#ff4fa3', ac: '#8ab4ff', bg: '#07070f', tx: '#f4f6ff', mu: 'rgba(244,246,255,.68)', gl: 'rgba(255,255,255,.09)', gb: 'rgba(255,255,255,.22)' },
+    light: { c1: '#6e5eff', c2: '#00b4c6', c3: '#ff5ca8', ac: '#3d5afe', bg: '#eef2ff', tx: '#121629', mu: 'rgba(18,22,41,.68)', gl: 'rgba(255,255,255,.72)', gb: 'rgba(18,22,41,.14)' }
+  },
+  oceano: {
+    label: 'Océano',
+    xpCost: 120,
+    dark: { c1: '#0066ff', c2: '#00d4c8', c3: '#6a5cff', ac: '#7cc4ff', bg: '#060c18', tx: '#f4f8ff', mu: 'rgba(244,248,255,.70)', gl: 'rgba(255,255,255,.09)', gb: 'rgba(140,210,255,.26)' },
+    light: { c1: '#0077ff', c2: '#00b8b0', c3: '#5b6cff', ac: '#005bb5', bg: '#eaf6ff', tx: '#0e1b2b', mu: 'rgba(14,27,43,.68)', gl: 'rgba(255,255,255,.74)', gb: 'rgba(14,27,43,.14)' }
+  },
+  atardecer: {
+    label: 'Atardecer',
+    xpCost: 220,
+    dark: { c1: '#ff6a3d', c2: '#ff3d81', c3: '#7a3dff', ac: '#ffa085', bg: '#120710', tx: '#fff5f8', mu: 'rgba(255,245,248,.70)', gl: 'rgba(255,255,255,.09)', gb: 'rgba(255,160,150,.26)' },
+    light: { c1: '#ff6b42', c2: '#ff477e', c3: '#7c4dff', ac: '#c92a5d', bg: '#fff0f3', tx: '#241019', mu: 'rgba(36,16,25,.68)', gl: 'rgba(255,255,255,.74)', gb: 'rgba(36,16,25,.14)' }
+  },
+  bosque: {
+    label: 'Bosque',
+    xpCost: 340,
+    dark: { c1: '#0fa968', c2: '#00899c', c3: '#b5d63d', ac: '#7ef2be', bg: '#05110d', tx: '#f2fff8', mu: 'rgba(242,255,248,.70)', gl: 'rgba(255,255,255,.09)', gb: 'rgba(130,240,185,.25)' },
+    light: { c1: '#129e63', c2: '#008891', c3: '#8ab824', ac: '#0a6e43', bg: '#edfbf3', tx: '#0d2118', mu: 'rgba(13,33,24,.68)', gl: 'rgba(255,255,255,.74)', gb: 'rgba(13,33,24,.14)' }
+  },
+  cosmos: {
+    label: 'Cosmos Real',
+    xpCost: 500,
+    dark: { c1: '#9d4edd', c2: '#3a86ff', c3: '#ffbe0b', ac: '#ffd166', bg: '#090617', tx: '#f8f6ff', mu: 'rgba(248,246,255,.72)', gl: 'rgba(255,255,255,.10)', gb: 'rgba(255,214,102,.28)' },
+    light: { c1: '#7b2cbf', c2: '#2563eb', c3: '#f59e0b', ac: '#6d28d9', bg: '#f5f2ff', tx: '#18112b', mu: 'rgba(24,17,43,.68)', gl: 'rgba(255,255,255,.75)', gb: 'rgba(24,17,43,.14)' }
+  }
+};
+
+// Banco inicial de demostración para probar todo al instante sin depender de conexión externa
+const DEMO_SEED = {
+  folders: [
+    { id: 'demo_f_ciencia', title: 'Ciencia y Universo', img: null },
+    { id: 'demo_f_historia', title: 'Historia y Cultura', img: null }
+  ],
+  quizzesByFolder: {
+    demo_f_ciencia: [
+      { id: 'demo_q_astronomia', title: 'Astronomía y Física.quiz.json' }
+    ],
+    demo_f_historia: [
+      { id: 'demo_q_civilizaciones', title: 'Civilizaciones y Arte.quiz.json' }
+    ]
+  },
+  quizzesContent: {
+    demo_q_astronomia: {
+      titulo: 'Astronomía y Física',
+      preguntas: [
+        { q: '¿Qué planeta del Sistema Solar tiene los anillos más extensos y visibles?', o: ['Saturno', 'Júpiter', 'Urano', 'Neptuno'], a: 0, e: 'Saturno destaca por su sistema de anillos de hielo y roca.' },
+        { q: '¿Cuál es la estrella más cercana a la Tierra?', o: ['El Sol', 'Proxima Centauri', 'Sirio', 'Betelgeuse'], a: 0, e: 'El Sol es la estrella central de nuestro Sistema Solar.' },
+        { q: '¿Qué fenómeno ocurre cuando la Luna pasa entre el Sol y la Tierra proyectando su sombra sobre ella?', o: ['Eclipse solar', 'Eclipse lunar', 'Solsticio de invierno', 'Marea viva'], a: 0, e: 'En un eclipse solar la Luna bloquea parcial o totalmente la luz del Sol.' },
+        { q: '¿Cuál es la unidad básica del Sistema Internacional para medir la fuerza?', o: ['Newton', 'Joule', 'Pascal', 'Watt'], a: 0, e: 'El newton (N) equivale a kg·m/s².' },
+        { q: '¿Qué galaxia es la espiral grande más cercana a la Vía Láctea?', o: ['Andrómeda', 'Sombrero', 'Remolino', 'Triángulo'], a: 0, e: 'La galaxia de Andrómeda (M31) se encuentra a unos 2.5 millones de años luz.' },
+        { q: '¿Qué partícula subatómica tiene carga eléctrica negativa?', o: ['Electrón', 'Protón', 'Neutrón', 'Positrón'], a: 0, e: 'Los electrones orbitan alrededor del núcleo atómico.' },
+        { q: '¿Aproximadamente cuánto tarda la luz del Sol en llegar a la Tierra?', o: ['Unos 8 minutos', 'Unos 8 segundos', 'Unas 8 horas', 'Unos 8 días'], a: 0, e: 'La luz solar recorre ~150 millones de kilómetros en cerca de 8 minutos y 20 segundos.' },
+        { q: '¿Qué instrumento se utiliza para observar cuerpos celestes lejanos?', o: ['Telescopio', 'Barómetro', 'Higrómetro', 'Sismógrafo'], a: 0, e: 'Los telescopios refractores y reflectores captan luz visible o de otras longitudes de onda.' },
+        { q: '¿Cuál es el planeta más grande del Sistema Solar?', o: ['Júpiter', 'Saturno', 'Tierra', 'Marte'], a: 0, e: 'Júpiter es un gigante gaseoso cuya masa supera el doble de la de todos los demás planetas juntos.' },
+        { q: '¿Qué estado de la materia tiene forma propia y volumen definido?', o: ['Sólido', 'Gas', 'Plasma', 'Fluido'], a: 0, e: 'En los sólidos las partículas mantienen posiciones fijas relativas.' }
+      ]
+    },
+    demo_q_civilizaciones: {
+      titulo: 'Civilizaciones y Arte',
+      preguntas: [
+        { q: '¿En qué valle fluvial floreció principalmente la civilización del Antiguo Egipto?', o: ['Valle del Nilo', 'Valle del Indo', 'Valle del Tigris', 'Valle del Danubio'], a: 0, e: 'Las crecidas anuales del Nilo fertilizaban las tierras de cultivo.' },
+        { q: '¿Quién pintó la obra «La noche estrellada» en 1889?', o: ['Vincent van Gogh', 'Claude Monet', 'Pablo Picasso', 'Salvador Dalí'], a: 0, e: 'Van Gogh pintó esta icónica obra durante su estancia en Saint-Rémy-de-Provence.' },
+        { q: '¿Qué antigua ciudadela inca se encuentra en la cordillera de los Andes en Perú?', o: ['Machu Picchu', 'Chichén Itzá', 'Tikal', 'Teotihuacán'], a: 0, e: 'Machu Picchu es uno de los mayores referentes arquitectónicos del Imperio inca.' },
+        { q: '¿Qué sistema de escritura usaron los antiguos egipcios para monumentos y templos?', o: ['Jeroglífica', 'Cuneiforme', 'Rúnica', 'Braille'], a: 0, e: 'La escritura jeroglífica combinaba signos ideográficos y fonéticos.' },
+        { q: '¿Qué arquitecto diseñó la cúpula de la catedral de Santa María del Fiore en Florencia?', o: ['Filippo Brunelleschi', 'Donatello', 'Rafael Sanzio', 'Bernini'], a: 0, e: 'Brunelleschi resolvió el reto técnico de cubrir la gran nave sin cimbras tradicionales.' },
+        { q: '¿En qué continente se originó la escritura cuneiforme en Mesopotamia?', o: ['Asia', 'África', 'Europa', 'Oceanía'], a: 0, e: 'Mesopotamia se ubica en Asia occidental, entre los ríos Tigris y Éufrates.' }
+      ]
+    }
+  }
+};
+
+const S = {
+  folders: [],
+  cur: null,
+  quizzes: [],
+  quizCache: {},
+  recentQuizzes: [],
+  g: null,
+  lastRoundSnapshot: null,
+  replayStore: {},
+  up: null,
+  ed: null,
+  remotePrefs: {},
+  connected: false,
+  memStore: null,
+  syncing: false,
+  loadingFolderId: null,
+  loadingQuizId: null,
+  lastSyncAt: 0,
+  playTargets: {},
+  timerRaf: null,
+  timerTimeout: null,
+  activeEventObj: null,
+  masterUnlocked: false
+};
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+}[c]));
+
+function clearTimerBarLoop() {
+  if (S.timerRaf) {
+    cancelAnimationFrame(S.timerRaf);
+    S.timerRaf = null;
+  }
+  if (S.timerTimeout) {
+    clearTimeout(S.timerTimeout);
+    S.timerTimeout = null;
+  }
+}
+
+function getDefaultProgress() {
+  return {
+    xp: 0,
+    level: 1,
+    streakDays: 0,
+    lastStreakDate: '',
+    lastVisitedDate: '',
+    unlockedThemes: ['aurora'],
+    events: []
+  };
+}
+
+function getTodayIsoDate() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function xpRequiredForLevel(level) {
+  const L = Math.max(1, Math.floor(Number(level) || 1));
+  return Math.round(100 + (L - 1) * 45 + Math.pow(L - 1, 1.35) * 18);
+}
+
+function normalizeProgressObj(rawProg) {
+  const def = getDefaultProgress();
+  const src = (rawProg && typeof rawProg === 'object') ? rawProg : {};
+  let level = Math.max(1, Math.floor(Number(src.level) || 1));
+  let xp = Math.max(0, Math.floor(Number(src.xp) || 0));
+  while (xp >= xpRequiredForLevel(level)) {
+    xp -= xpRequiredForLevel(level);
+    level++;
+  }
+  const mergedEvents = Array.isArray(src.events) && src.events.length
+    ? src.events
+    : (Array.isArray(def.events) ? def.events : []);
+  return {
+    xp,
+    level,
+    streakDays: Math.max(0, Math.floor(Number(src.streakDays) || 0)),
+    lastStreakDate: String(src.lastStreakDate || ''),
+    lastVisitedDate: String(src.lastVisitedDate || ''),
+    unlockedThemes: Array.from(new Set(['aurora', ...(Array.isArray(src.unlockedThemes) ? src.unlockedThemes : [])])),
+    events: mergedEvents
+  };
+}
+
+function loadSavedXpProgress() {
+  const accKey = getAccountCacheKey();
+  try {
+    const raw = localStorage.getItem(XP_STORAGE_KEY);
+    if (raw) {
+      const map = JSON.parse(raw);
+      if (map && typeof map === 'object' && map[accKey]) {
+        return normalizeProgressObj(map[accKey]);
+      }
+    }
+  } catch (e) {}
+  return null;
+}
+
+function saveXpProgress(progObj) {
+  const accKey = getAccountCacheKey();
+  const norm = normalizeProgressObj(progObj);
+  try {
+    let map = {};
+    const raw = localStorage.getItem(XP_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') map = parsed;
+    }
+    map[accKey] = norm;
+    localStorage.setItem(XP_STORAGE_KEY, JSON.stringify(map));
+  } catch (e) {}
+  return norm;
+}
+
+function getLevelCirclePalette(level) {
+  const L = Math.max(1, Math.floor(Number(level) || 1));
+  const h1 = ((L * 47) + 225) % 360;
+  const h2 = (h1 + 38) % 360;
+  return {
+    h1,
+    h2,
+    glow: `hsla(${h1}, 90%, 60%, 0.48)`
+  };
+}
+
+function updateLevelCircleBadge(triggerAnim = false) {
+  const el = $('#lvlCircle');
+  const numEl = $('#lvlCircleNum');
+  if (!el || !numEl) return;
+  const prog = pref().progress;
+  const lvl = Math.max(1, Number(prog.level) || 1);
+  numEl.textContent = String(lvl);
+  const pal = getLevelCirclePalette(lvl);
+  el.style.setProperty('--lvl-h1', String(pal.h1));
+  el.style.setProperty('--lvl-h2', String(pal.h2));
+  el.style.setProperty('--lvl-glow', pal.glow);
+  el.title = `Nivel ${lvl} · ${prog.xp} / ${xpRequiredForLevel(lvl)} XP`;
+  if (triggerAnim) {
+    el.classList.remove('lvl-up-anim');
+    void el.offsetWidth;
+    el.classList.add('lvl-up-anim');
+  }
+}
+
+function awardExperienceXp(amount) {
+  const gain = Math.max(0, Math.floor(Number(amount) || 0));
+  const current = normalizeProgressObj(pref().progress);
+  const prevLevel = current.level;
+  let xp = current.xp + gain;
+  let level = current.level;
+
+  while (xp >= xpRequiredForLevel(level)) {
+    xp -= xpRequiredForLevel(level);
+    level++;
+  }
+
+  const nextProg = saveXpProgress({
+    ...current,
+    xp,
+    level
+  });
+  updateActiveAccount({ progress: nextProg });
+  const leveledUp = level > prevLevel;
+  updateLevelCircleBadge(leveledUp);
+  return { level: nextProg.level, xp: nextProg.xp, leveledUp };
+}
+
+function showXpToast() {
+  const prog = pref().progress;
+  const req = xpRequiredForLevel(prog.level);
+  toast(`🏅 Nivel ${prog.level} · ${prog.xp} / ${req} XP`, 2600);
+}
+
+function diffIsoDays(isoA, isoB) {
+  const pa = String(isoA || '').split('-').map(Number);
+  const pb = String(isoB || '').split('-').map(Number);
+  if (pa.length !== 3 || pb.length !== 3 || pa.some(isNaN) || pb.some(isNaN)) return null;
+  const utcA = Date.UTC(pa[0], pa[1] - 1, pa[2]);
+  const utcB = Date.UTC(pb[0], pb[1] - 1, pb[2]);
+  return Math.round((utcB - utcA) / 86400000);
+}
+
+function registerDailyStreakActivity() {
+  const today = getTodayIsoDate();
+  const prog = normalizeProgressObj(pref().progress);
+  if (prog.lastStreakDate === today) {
+    prog.lastVisitedDate = today;
+    saveXpProgress(prog);
+    updateActiveAccount({ progress: prog });
+    return prog;
+  }
+  let nextStreak = 1;
+  if (prog.lastStreakDate) {
+    const gap = diffIsoDays(prog.lastStreakDate, today);
+    if (gap === 1) {
+      nextStreak = Math.max(1, Number(prog.streakDays) || 0) + 1;
+    } else if (gap === 0) {
+      nextStreak = Math.max(1, Number(prog.streakDays) || 1);
+    }
+  }
+  const updated = saveXpProgress({
+    ...prog,
+    streakDays: nextStreak,
+    lastStreakDate: today,
+    lastVisitedDate: today
+  });
+  updateActiveAccount({ progress: updated });
+  return updated;
+}
+
+function checkDailyDateAndEvents() {
+  const today = getTodayIsoDate();
+  const prog = normalizeProgressObj(pref().progress);
+  let mutated = false;
+
+  if (prog.lastVisitedDate !== today) {
+    let nextStreak = prog.streakDays;
+    if (prog.lastStreakDate) {
+      const gapSinceStreak = diffIsoDays(prog.lastStreakDate, today);
+      if (gapSinceStreak !== null && gapSinceStreak > 1) {
+        nextStreak = 0;
+        mutated = true;
+      }
+    }
+    prog.lastVisitedDate = today;
+    prog.streakDays = nextStreak;
+    mutated = true;
+  }
+
+  const events = Array.isArray(prog.events) ? prog.events : [];
+  let matchedEvent = null;
+  for (const ev of events) {
+    if (!ev || !ev.date) continue;
+    const deltaToEvent = diffIsoDays(today, ev.date);
+    if (deltaToEvent !== null && deltaToEvent >= -1 && deltaToEvent <= 2) {
+      matchedEvent = ev;
+      break;
+    }
+  }
+  S.activeEventObj = matchedEvent;
+
+  if (mutated) {
+    const saved = saveXpProgress(prog);
+    updateActiveAccount({ progress: saved });
+  }
+  return matchedEvent;
+}
+
+function loadFolderCustomMap() {
+  const accKey = getAccountCacheKey();
+  try {
+    const raw = localStorage.getItem(FOLDER_CUSTOM_KEY);
+    if (raw) {
+      const all = JSON.parse(raw);
+      if (all && typeof all === 'object') {
+        return all[accKey] && typeof all[accKey] === 'object' ? all[accKey] : {};
+      }
+    }
+  } catch (e) {}
+  return {};
+}
+
+function saveFolderCustom(folderId, folderTitle, patch) {
+  const accKey = getAccountCacheKey();
+  try {
+    let all = {};
+    const raw = localStorage.getItem(FOLDER_CUSTOM_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') all = parsed;
+    }
+    if (!all[accKey] || typeof all[accKey] !== 'object') all[accKey] = {};
+    const titleKey = String(folderTitle || '').trim().toLowerCase();
+    const prevById = (folderId && all[accKey]['id:' + folderId]) || {};
+    const prevByTitle = (titleKey && all[accKey]['title:' + titleKey]) || {};
+    const nextEntry = { ...prevByTitle, ...prevById, ...patch };
+    if (folderId) all[accKey]['id:' + folderId] = nextEntry;
+    if (titleKey) all[accKey]['title:' + titleKey] = nextEntry;
+    localStorage.setItem(FOLDER_CUSTOM_KEY, JSON.stringify(all));
+  } catch (e) {}
+}
+
+function applySavedFolderCustomizations() {
+  if (!Array.isArray(S.folders) || !S.folders.length) return;
+  const map = loadFolderCustomMap();
+  S.folders = S.folders.map(f => {
+    if (!f) return f;
+    const titleKey = String(f.title || '').trim().toLowerCase();
+    const custom = (f.id && map['id:' + f.id]) || (titleKey && map['title:' + titleKey]) || null;
+    if (!custom) return f;
+    return {
+      ...f,
+      title: custom.title || f.title,
+      img: custom.img !== undefined ? custom.img : (f.img || null)
+    };
+  });
+}
+
+function cleanQuestionText(raw) {
+  let s = String(raw || '').trim();
+  s = s.replace(/^\s*\[[^\]]*#\d+[^\]]*\]\s*/i, '');
+  s = s.replace(/^\s*\[[^\]]*nivel\s*\d+[^\]]*\]\s*/i, '');
+  s = s.replace(/^\s*(?:pregunta\s*)?#?\d+\s*[\.\)\:\-–—]\s*/i, '');
+  return s.trim();
+}
+
+function setPlayingMode(isPlaying) {
+  document.body.classList.toggle('playing', Boolean(isPlaying));
+}
+
+function cleanScriptUrl(raw) {
+  return String(raw || '').replace(/[\s\u200B-\u200D\uFEFF"']/g, '').trim();
+}
+
+function setCookie(name, val, days = 3650) {
+  try {
+    const d = new Date();
+    d.setTime(d.getTime() + (days * 24 * 60 * 60 * 1000));
+    document.cookie = name + '=' + encodeURIComponent(val) + ';expires=' + d.toUTCString() + ';path=/;SameSite=Lax';
+  } catch (e) {}
+}
+
+function getCookie(name) {
+  try {
+    const prefix = name + '=';
+    const parts = document.cookie.split(';');
+    for (let c of parts) {
+      c = c.trim();
+      if (c.indexOf(prefix) === 0) return decodeURIComponent(c.substring(prefix.length));
+    }
+  } catch (e) {}
+  return '';
+}
+
+function getStore() {
+  if (S.memStore && Array.isArray(S.memStore.accounts)) return S.memStore;
+  let st = { accounts: [], activeId: null };
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+      || localStorage.getItem('qg_accounts_v12')
+      || localStorage.getItem('qg_accounts_v10')
+      || localStorage.getItem('qg_accounts_v9');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.accounts)) st = parsed;
+    }
+  } catch (e) {}
+
+  if (!st.accounts.length) {
+    try {
+      const cRaw = getCookie(STORAGE_KEY) || getCookie('qg_accounts_v12') || getCookie('qg_accounts_v10');
+      if (cRaw) {
+        const parsed = JSON.parse(cRaw);
+        if (parsed && Array.isArray(parsed.accounts)) st = parsed;
+      }
+    } catch (e) {}
+  }
+
+  st.accounts = st.accounts.filter(a => a && a.gasUrl && a.gasUrl !== 'demo://preview');
+  if (!st.activeId && st.accounts.length) st.activeId = st.accounts[0].id;
+  if (st.activeId && !st.accounts.some(a => a.id === st.activeId)) {
+    st.activeId = st.accounts[0] ? st.accounts[0].id : null;
+  }
+  S.memStore = st;
+  return st;
+}
+
+function saveStore(st) {
+  S.memStore = st;
+  const json = JSON.stringify(st);
+  try { localStorage.setItem(STORAGE_KEY, json); } catch (e) {}
+  try {
+    const light = {
+      activeId: st.activeId,
+      accounts: (st.accounts || []).map(a => ({
+        id: a.id,
+        name: a.name,
+        gasUrl: a.gasUrl,
+        t: a.t || 'aurora',
+        themeMode: a.themeMode || 'dark',
+        viewMode: a.viewMode || 'sq-medium',
+        palette: a.palette || null
+      }))
+    };
+    setCookie(STORAGE_KEY, JSON.stringify(light));
+  } catch (e) {}
+}
+
+function getActiveAccount() {
+  const st = getStore();
+  if (!st.accounts.length) return null;
+  return st.accounts.find(a => a.id === st.activeId) || st.accounts[0];
+}
+
+function mergeProgressPreferringHigher(baseProg, candidateProg) {
+  const a = normalizeProgressObj(baseProg);
+  const b = normalizeProgressObj(candidateProg);
+  const totalA = a.xp + Array.from({ length: a.level - 1 }, (_, idx) => xpRequiredForLevel(idx + 1)).reduce((acc, v) => acc + v, 0);
+  const totalB = b.xp + Array.from({ length: b.level - 1 }, (_, idx) => xpRequiredForLevel(idx + 1)).reduce((acc, v) => acc + v, 0);
+  const chosen = totalB > totalA ? b : a;
+  return normalizeProgressObj({
+    ...chosen,
+    streakDays: Math.max(a.streakDays, b.streakDays),
+    lastStreakDate: b.lastStreakDate || a.lastStreakDate || '',
+    lastVisitedDate: b.lastVisitedDate || a.lastVisitedDate || '',
+    unlockedThemes: Array.from(new Set(['aurora', ...(a.unlockedThemes || []), ...(b.unlockedThemes || [])])),
+    events: (Array.isArray(a.events) && a.events.length) ? a.events : (b.events || [])
+  });
+}
+
+function pref() {
+  const acc = getActiveAccount();
+  const remotePrefs = (S.remotePrefs && typeof S.remotePrefs === 'object') ? S.remotePrefs : {};
+  const remoteMistakes = remotePrefs.mistakes || {};
+  const localMistakes = (acc && acc.mistakes) || {};
+  const dedicatedXp = loadSavedXpProgress();
+  const mergedProg = mergeProgressPreferringHigher(
+    mergeProgressPreferringHigher(remotePrefs.progress, acc && acc.progress),
+    dedicatedXp
+  );
+
+  return {
+    accountName: (acc && acc.name) || 'Cristian',
+    t: (acc && acc.t) || remotePrefs.t || 'aurora',
+    themeMode: (acc && acc.themeMode) || remotePrefs.themeMode || 'dark',
+    viewMode: (acc && acc.viewMode) || remotePrefs.viewMode || 'sq-medium',
+    palette: (acc && acc.palette) || remotePrefs.palette || null,
+    img: (acc && acc.img !== undefined) ? acc.img : (remotePrefs.img || null),
+    gasUrl: cleanScriptUrl(acc && acc.gasUrl) || DEFAULT_GAS_URL,
+    mistakes: { ...remoteMistakes, ...localMistakes },
+    progress: mergedProg
+  };
+}
+
+function updateActiveAccount(patch) {
+  const st = getStore();
+  const idx = st.accounts.findIndex(a => a.id === st.activeId);
+  if (idx >= 0) {
+    const existing = st.accounts[idx];
+    const mergedProg = patch && patch.progress
+      ? saveXpProgress(mergeProgressPreferringHigher(existing.progress, patch.progress))
+      : existing.progress;
+    st.accounts[idx] = {
+      ...existing,
+      ...patch,
+      progress: mergedProg
+    };
+    saveStore(st);
+  }
+}
+
+function getAccountCacheKey() {
+  const acc = getActiveAccount();
+  return (acc && acc.id) || 'default';
+}
+
+function seedDemoDataIfEmpty() {
+  if (Array.isArray(S.folders) && S.folders.length) return false;
+  S.folders = DEMO_SEED.folders.map(f => ({ ...f }));
+  S.quizCache = S.quizCache && typeof S.quizCache === 'object' ? S.quizCache : {};
+  for (const [fId, list] of Object.entries(DEMO_SEED.quizzesByFolder)) {
+    S.quizCache['list_' + fId] = list.map(q => ({ ...q }));
+  }
+  for (const [qId, content] of Object.entries(DEMO_SEED.quizzesContent)) {
+    S.quizCache['quiz_' + qId] = JSON.parse(JSON.stringify(content));
+  }
+  S.recentQuizzes = [
+    {
+      id: 'demo_q_astronomia',
+      title: 'Astronomía y Física',
+      folderId: 'demo_f_ciencia',
+      folderTitle: 'Ciencia y Universo',
+      playedAt: Date.now() - 60000
+    },
+    {
+      id: 'demo_q_civilizaciones',
+      title: 'Civilizaciones y Arte',
+      folderId: 'demo_f_historia',
+      folderTitle: 'Historia y Cultura',
+      playedAt: Date.now() - 120000
+    }
+  ];
+  applySavedFolderCustomizations();
+  saveDriveCache();
+  return true;
+}
+
+function loadDriveCache() {
+  const accKey = getAccountCacheKey();
+  try {
+    const raw = localStorage.getItem(CACHE_KEY) || localStorage.getItem('qg_drive_cache_v1');
+    if (raw) {
+      const all = JSON.parse(raw);
+      if (all && typeof all === 'object') {
+        const entry = all[accKey] || Object.values(all).find(v => v && Array.isArray(v.folders) && v.folders.length);
+        if (entry) {
+          S.folders = Array.isArray(entry.folders) ? entry.folders : [];
+          S.quizCache = entry.quizCache && typeof entry.quizCache === 'object' ? entry.quizCache : {};
+          S.recentQuizzes = Array.isArray(entry.recentQuizzes) ? entry.recentQuizzes : [];
+          S.lastSyncAt = Number(entry.lastSyncAt || 0);
+          if (entry.prefs && typeof entry.prefs === 'object') {
+            S.remotePrefs = {
+              ...S.remotePrefs,
+              ...entry.prefs,
+              progress: mergeProgressPreferringHigher(S.remotePrefs.progress, entry.prefs.progress)
+            };
+          }
+          applySavedFolderCustomizations();
+          return true;
+        }
+      }
+    }
+  } catch (e) {}
+  return false;
+}
+
+function saveDriveCache() {
+  const accKey = getAccountCacheKey();
+  try {
+    let all = {};
+    const raw = localStorage.getItem(CACHE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') all = parsed;
+    }
+    const cleanFolders = (S.folders || []).map(f => ({
+      id: f.id,
+      title: f.title,
+      img: f.img || null
+    }));
+    all[accKey] = {
+      folders: cleanFolders,
+      quizCache: S.quizCache || {},
+      recentQuizzes: (S.recentQuizzes || []).slice(0, 12),
+      prefs: {
+        ...(S.remotePrefs || {}),
+        progress: pref().progress
+      },
+      lastSyncAt: S.lastSyncAt || Date.now()
+    };
+    localStorage.setItem(CACHE_KEY, JSON.stringify(all));
+  } catch (e) {}
+}
+
+function touchRecentQuiz(meta) {
+  if (!meta || !meta.id) return;
+  const filtered = (S.recentQuizzes || []).filter(x => x.id !== meta.id);
+  filtered.unshift({
+    id: meta.id,
+    title: meta.title || 'Cuestionario',
+    folderId: meta.folderId || (S.cur && S.cur.id) || '',
+    folderTitle: meta.folderTitle || (S.cur && S.cur.title) || 'Carpeta',
+    playedAt: Date.now()
+  });
+  S.recentQuizzes = filtered.slice(0, 8);
+  saveDriveCache();
+}
+
+function loadRecords() {
+  try {
+    const raw = localStorage.getItem(RECORDS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') return parsed;
+    }
+  } catch (e) {}
+  return {};
+}
+
+function saveRecords(obj) {
+  try { localStorage.setItem(RECORDS_KEY, JSON.stringify(obj || {})); } catch (e) {}
+}
+
+function getRecord(modeKey, scopeId) {
+  const accKey = getAccountCacheKey();
+  const recs = loadRecords();
+  const userRecs = (recs[accKey] && recs[accKey][modeKey]) || {};
+  return Number(userRecs[scopeId || 'global'] || 0);
+}
+
+function updateRecord(modeKey, scopeId, value) {
+  const accKey = getAccountCacheKey();
+  const recs = loadRecords();
+  if (!recs[accKey]) recs[accKey] = {};
+  if (!recs[accKey][modeKey]) recs[accKey][modeKey] = {};
+  const prev = Number(recs[accKey][modeKey][scopeId || 'global'] || 0);
+  if (value > prev) {
+    recs[accKey][modeKey][scopeId || 'global'] = value;
+    saveRecords(recs);
+    return { best: value, isNewRecord: true };
+  }
+  return { best: prev, isNewRecord: false };
+}
+
+function resetNavigationLocks() {
+  S.syncing = false;
+  S.loadingFolderId = null;
+  S.loadingQuizId = null;
+  document.querySelectorAll('button[disabled]').forEach(btn => {
+    if (btn.id !== 'mixBtn' && btn.id !== 'rndFloat') {
+      btn.disabled = false;
+    }
+  });
+}
+
+function ensureDefaultAccountFast() {
+  let acc = getActiveAccount();
+  if (!acc) {
+    const st = getStore();
+    const id = 'acc_' + Date.now();
+    acc = {
+      id,
+      name: 'Cristian',
+      gasUrl: DEFAULT_GAS_URL,
+      t: 'aurora',
+      themeMode: 'dark',
+      viewMode: 'sq-medium',
+      palette: null,
+      img: null,
+      mistakes: {},
+      progress: getDefaultProgress()
+    };
+    st.accounts.push(acc);
+    st.activeId = id;
+    saveStore(st);
+  }
+  return acc;
+}
+
+function hydrateLocalStateIfNeeded() {
+  ensureDefaultAccountFast();
+  if (!Array.isArray(S.folders) || !S.folders.length) {
+    loadDriveCache();
+  }
+  if (!Array.isArray(S.folders) || !S.folders.length) {
+    seedDemoDataIfEmpty();
+  } else {
+    applySavedFolderCustomizations();
+  }
+}
+
+function computeQuestionDurationMs(questionText, questionIndex) {
+  const len = String(questionText || '').trim().length;
+  const readingBonusMs = Math.min(6500, Math.max(1200, len * 55));
+  const accelFactor = Math.pow(0.86, Math.max(0, questionIndex));
+  const baseWindowMs = Math.max(2500, 12000 * accelFactor);
+  return Math.max(3200, Math.round(baseWindowMs + readingBonusMs * 0.55));
+}
+
+async function syncPrefsToDrive() {
+  const p = pref();
+  const payload = {
+    t: p.t || 'aurora',
+    themeMode: p.themeMode || 'dark',
+    viewMode: p.viewMode || 'sq-medium',
+    palette: p.palette || null,
+    img: p.img || null,
+    mistakes: p.mistakes || {},
+    progress: p.progress || getDefaultProgress()
+  };
+  S.remotePrefs = payload;
+  saveDriveCache();
+  try {
+    await gas('savePrefs', { prefs: payload });
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function toast(m, ms = 3200) {
+  const t = document.createElement('div');
+  t.className = 'glass toast';
+  t.textContent = m;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), ms);
+}
+
+function err(e) {
+  console.error(e);
+  toast('Error: ' + ((e && e.message) || 'falló la operación'), 4200);
+}
+
+async function gas(action, payload = {}) {
+  const isLocalTarget =
+    (payload.folderId && String(payload.folderId).indexOf('demo_') === 0) ||
+    (payload.fileId && (String(payload.fileId).indexOf('demo_') === 0 || String(payload.fileId).indexOf('local_') === 0));
+
+  if (isLocalTarget && (action === 'readQuiz' || action === 'listQuizzes' || action === 'deleteQuiz' || action === 'renameFolder' || action === 'updateQuiz')) {
+    if (action === 'readQuiz') {
+      const cached = S.quizCache && S.quizCache['quiz_' + payload.fileId];
+      if (cached) return { title: cached.titulo || 'Cuestionario', content: JSON.stringify(cached) };
+    }
+    if (action === 'listQuizzes') {
+      const list = S.quizCache && S.quizCache['list_' + payload.folderId];
+      if (Array.isArray(list)) return { quizzes: list };
+    }
+    if (action === 'deleteQuiz' || action === 'renameFolder' || action === 'updateQuiz') {
+      return { ok: true };
+    }
+  }
+
+  const url = cleanScriptUrl(pref().gasUrl) || DEFAULT_GAS_URL;
+  const ctrl = new AbortController();
+  const timeoutMs = 4500;
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action, ...payload }),
+      signal: ctrl.signal
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const json = await res.json();
+    if (!json.ok) throw new Error(json.error || 'Error en Apps Script');
+    return json.data;
+  } catch (e) {
+    if (e && e.name === 'AbortError') throw new Error('Tiempo de espera agotado');
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function scheduleIdleWork(fn, fallbackDelayMs = 80) {
+  if (typeof window.requestIdleCallback === 'function') {
+    window.requestIdleCallback(() => {
+      try { fn(); } catch (e) {}
+    }, { timeout: Math.max(250, fallbackDelayMs * 3) });
+  } else {
+    setTimeout(() => {
+      try { fn(); } catch (e) {}
+    }, fallbackDelayMs);
+  }
+}
+
+function ensureMammothLoaded() {
+  if (window.mammoth) return Promise.resolve(window.mammoth);
+  const existing = document.getElementById('mammothScript');
+  if (existing && existing.dataset.loaded === '1') return Promise.resolve(window.mammoth);
+  return new Promise(resolve => {
+    const sc = existing || document.createElement('script');
+    sc.id = 'mammothScript';
+    sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js';
+    sc.async = true;
+    sc.onload = () => {
+      sc.dataset.loaded = '1';
+      resolve(window.mammoth || null);
+    };
+    sc.onerror = () => resolve(null);
+    if (!existing) document.head.appendChild(sc);
+  });
+}
+
+function preloadPhasedQuizzesInBackground() {
+  if (!Array.isArray(S.folders) || !S.folders.length) return;
+  const foldersQueue = [...S.folders];
+  let fIdx = 0;
+
+  const processNextFolderBatch = () => {
+    if (S.g || fIdx >= foldersQueue.length) return;
+    const folder = foldersQueue[fIdx++];
+    const listKey = 'list_' + folder.id;
+    const cachedList = S.quizCache && Array.isArray(S.quizCache[listKey]) ? S.quizCache[listKey] : null;
+
+    const hydrateFolderQuizzes = (list) => {
+      const visible = (list || []).filter(qFile => {
+        const cleanTitle = String((qFile && qFile.title) || '').replace(/\.quiz\.json$|\.json$|\.txt$|\.md$/i, '');
+        return !isLevelQuizTitle(cleanTitle);
+      });
+      let qIdx = 0;
+      const hydrateNextQuizChunk = () => {
+        if (S.g || qIdx >= visible.length) return;
+        const qFile = visible[qIdx++];
+        const quizKey = 'quiz_' + qFile.id;
+        if (S.quizCache && S.quizCache[quizKey]) {
+          scheduleIdleWork(hydrateNextQuizChunk, 45);
+          return;
+        }
+        gas('readQuiz', { fileId: qFile.id })
+          .then(res => {
+            const parsed = parseQuizContent(res);
+            if (parsed) {
+              if (!S.quizCache) S.quizCache = {};
+              S.quizCache[quizKey] = parsed;
+              saveDriveCache();
+            }
+          })
+          .catch(() => {})
+          .finally(() => {
+            scheduleIdleWork(hydrateNextQuizChunk, 90);
+          });
+      };
+      scheduleIdleWork(hydrateNextQuizChunk, 80);
+    };
+
+    if (cachedList) {
+      hydrateFolderQuizzes(cachedList);
+      scheduleIdleWork(processNextFolderBatch, 120);
+      return;
+    }
+
+    gas('listQuizzes', { folderId: folder.id })
+      .then(d => {
+        const list = (d && Array.isArray(d.quizzes)) ? d.quizzes : [];
+        if (!S.quizCache) S.quizCache = {};
+        S.quizCache[listKey] = list;
+        saveDriveCache();
+        hydrateFolderQuizzes(list);
+      })
+      .catch(() => {})
+      .finally(() => {
+        scheduleIdleWork(processNextFolderBatch, 140);
+      });
+  };
+
+  scheduleIdleWork(processNextFolderBatch, 180);
+}
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function qKey(qText) {
+  return cleanQuestionText(qText).toLowerCase().replace(/\s+/g, ' ').slice(0, 180);
+}
+
+function hslToHex(h, s, l) {
+  h = ((h % 360) + 360) % 360;
+  s = Math.max(0, Math.min(100, s)) / 100;
+  l = Math.max(0, Math.min(100, l)) / 100;
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = l - c / 2;
+  let r = 0, g = 0, b = 0;
+  if (h < 60) { r = c; g = x; }
+  else if (h < 120) { r = x; g = c; }
+  else if (h < 180) { g = c; b = x; }
+  else if (h < 240) { g = x; b = c; }
+  else if (h < 300) { r = x; b = c; }
+  else { r = c; b = x; }
+  const toHex = v => Math.round((v + m) * 255).toString(16).padStart(2, '0');
+  return '#' + toHex(r) + toHex(g) + toHex(b);
+}
+
+function rgbToHsl(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  let h = 0, s = 0, l = (max + min) / 2;
+  if (max !== min) {
+    const d = max - min;
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    switch (max) {
+      case r: h = (g - b) / d + (g < b ? 6 : 0); break;
+      case g: h = (b - r) / d + 2; break;
+      case b: h = (r - g) / d + 4; break;
+    }
+    h *= 60;
+  }
+  return { h, s: s * 100, l: l * 100 };
+}
+
+function extractHarmoniousPaletteFromImage(imgEl, forceLight = false) {
+  const canvas = document.createElement('canvas');
+  const size = 64;
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(imgEl, 0, 0, size, size);
+  const data = ctx.getImageData(0, 0, size, size).data;
+
+  const buckets = new Array(36).fill(null).map(() => ({ count: 0, hSum: 0, sSum: 0, lSum: 0 }));
+  let totalL = 0, samples = 0;
+
+  for (let i = 0; i < data.length; i += 4) {
+    const r = data[i], g = data[i + 1], b = data[i + 2], a = data[i + 3];
+    if (a < 128) continue;
+    const hsl = rgbToHsl(r, g, b);
+    totalL += hsl.l;
+    samples++;
+    if (hsl.s >= 14 && hsl.l >= 12 && hsl.l <= 90) {
+      const idx = Math.floor(((hsl.h % 360) + 360) % 360 / 10) % 36;
+      buckets[idx].count++;
+      buckets[idx].hSum += hsl.h;
+      buckets[idx].sSum += hsl.s;
+      buckets[idx].lSum += hsl.l;
+    }
+  }
+
+  const ranked = buckets
+    .map((b, idx) => ({
+      ...b,
+      idx,
+      avgH: b.count ? b.hSum / b.count : idx * 10,
+      avgS: b.count ? b.sSum / b.count : 65,
+      avgL: b.count ? b.lSum / b.count : 55
+    }))
+    .sort((a, b) => b.count - a.count);
+
+  const primaryHue = ranked[0] && ranked[0].count > 0 ? ranked[0].avgH : 245;
+  const secondaryBucket = ranked.find(b => b.count > 0 && Math.abs(((b.avgH - primaryHue + 540) % 360) - 180) >= 35);
+  const secondaryHue = secondaryBucket ? secondaryBucket.avgH : (primaryHue + 42) % 360;
+  const tertiaryHue = (primaryHue + 148) % 360;
+  const isLightImage = forceLight || (samples ? (totalL / samples) > 62 : false);
+
+  return {
+    bg: isLightImage ? hslToHex(primaryHue, 24, 92) : hslToHex(primaryHue, 28, 7),
+    tx: isLightImage ? '#13172a' : '#f5f7ff',
+    mu: isLightImage ? 'rgba(19,23,42,.70)' : 'rgba(245,247,255,.72)',
+    gl: isLightImage ? 'rgba(255,255,255,.68)' : 'rgba(255,255,255,.09)',
+    gb: isLightImage ? 'rgba(19,23,42,.16)' : (hslToHex(primaryHue, 55, 72) + '44'),
+    ac: isLightImage ? hslToHex(primaryHue, 78, 42) : hslToHex(primaryHue, 88, 72),
+    c1: hslToHex(primaryHue, 82, 56),
+    c2: hslToHex(secondaryHue, 78, 52),
+    c3: hslToHex(tertiaryHue, 82, 60)
+  };
+}
+
+function applyTheme() {
+  const p = pref();
+  const r = document.documentElement.style;
+  const b = $('#bgimg');
+  const activeEv = S.activeEventObj;
+  const modeKey = p.themeMode === 'light' ? 'light' : 'dark';
+  document.body.classList.toggle('light-ui', modeKey === 'light');
+
+  if (activeEv && activeEv.img) {
+    const pal = activeEv.palette || (modeKey === 'light'
+      ? { bg: '#f4f6ff', tx: '#13172a', mu: 'rgba(19,23,42,.70)', gl: 'rgba(255,255,255,.70)', gb: 'rgba(19,23,42,.16)', ac: '#5b4bff', c1: '#ff6a3d', c2: '#00b7c9', c3: '#ff4fa3' }
+      : { bg: '#07070f', tx: '#f5f7ff', mu: 'rgba(245,247,255,.72)', gl: 'rgba(255,255,255,.10)', gb: 'rgba(255,255,255,.26)', ac: '#8ab4ff', c1: '#ff6a3d', c2: '#00b7c9', c3: '#ff4fa3' });
+    r.setProperty('--bg', pal.bg);
+    r.setProperty('--tx', pal.tx);
+    r.setProperty('--mu', pal.mu);
+    r.setProperty('--gl', pal.gl);
+    r.setProperty('--gb', pal.gb);
+    r.setProperty('--ac', pal.ac);
+    r.setProperty('--c1', pal.c1);
+    r.setProperty('--c2', pal.c2);
+    r.setProperty('--c3', pal.c3);
+    if (b) {
+      b.style.backgroundImage = 'url(' + activeEv.img + ')';
+      b.style.display = 'block';
+    }
+    document.body.classList.add('hasbg');
+    updateLevelCircleBadge(false);
+    return;
+  }
+
+  if (p.img && p.palette) {
+    const pal = p.palette;
+    r.setProperty('--bg', pal.bg || '#07070f');
+    r.setProperty('--tx', pal.tx || '#f5f7ff');
+    r.setProperty('--mu', pal.mu || 'rgba(245,247,255,.72)');
+    r.setProperty('--gl', pal.gl || 'rgba(255,255,255,.09)');
+    r.setProperty('--gb', pal.gb || 'rgba(255,255,255,.24)');
+    r.setProperty('--ac', pal.ac || '#8ab4ff');
+    r.setProperty('--c1', pal.c1 || '#5b4bff');
+    r.setProperty('--c2', pal.c2 || '#00b7c9');
+    r.setProperty('--c3', pal.c3 || '#ff4fa3');
+    if (b) {
+      b.style.backgroundImage = 'url(' + p.img + ')';
+      b.style.display = 'block';
+    }
+    document.body.classList.add('hasbg');
+    updateLevelCircleBadge(false);
+    return;
+  }
+
+  const thDef = THEMES[p.t] || THEMES.aurora;
+  const th = thDef[modeKey] || thDef.dark;
+  r.setProperty('--bg', th.bg);
+  r.setProperty('--tx', th.tx);
+  r.setProperty('--mu', th.mu);
+  r.setProperty('--gl', th.gl);
+  r.setProperty('--gb', th.gb);
+  r.setProperty('--ac', th.ac);
+  r.setProperty('--c1', th.c1);
+  r.setProperty('--c2', th.c2);
+  r.setProperty('--c3', th.c3);
+
+  if (p.img && b) {
+    b.style.backgroundImage = 'url(' + p.img + ')';
+    b.style.display = 'block';
+    document.body.classList.add('hasbg');
+  } else {
+    if (b) b.style.display = 'none';
+    document.body.classList.remove('hasbg');
+  }
+  updateLevelCircleBadge(false);
+}
+
+async function setViewMode(mode) {
+  const valid = ['rows', 'sq-large', 'sq-medium', 'sq-small'];
+  const nextMode = valid.includes(mode) ? mode : 'sq-medium';
+  updateActiveAccount({ viewMode: nextMode });
+  applyFoldersViewMode();
+  await syncPrefsToDrive();
+}
+
+function applyFoldersViewMode() {
+  const wrap = $('#foldersWrap');
+  if (!wrap) return;
+  const mode = pref().viewMode || 'sq-medium';
+  wrap.className = 'folders-wrap mode-' + mode;
+  document.querySelectorAll('.vbtn[data-mode]').forEach(btn => {
+    btn.classList.toggle('active', btn.getAttribute('data-mode') === mode);
+  });
+}
+
+function renderViewSwitcherHtml() {
+  const cur = pref().viewMode || 'sq-medium';
+  return `
+    <div class="view-switcher" role="group" aria-label="Cambiar vista de carpetas">
+      <button type="button" class="vbtn ${cur === 'rows' ? 'active' : ''}" data-mode="rows" onclick="setViewMode('rows')" title="Vista en filas" aria-label="Vista en filas">
+        <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="3.5" rx="1.5"/><rect x="3" y="10.25" width="18" height="3.5" rx="1.5"/><rect x="3" y="15.5" width="18" height="3.5" rx="1.5"/></svg>
+      </button>
+      <button type="button" class="vbtn ${cur === 'sq-large' ? 'active' : ''}" data-mode="sq-large" onclick="setViewMode('sq-large')" title="Cuadrados grandes" aria-label="Cuadrados grandes">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>
+      </button>
+      <button type="button" class="vbtn ${cur === 'sq-medium' ? 'active' : ''}" data-mode="sq-medium" onclick="setViewMode('sq-medium')" title="Cuadrados medianos" aria-label="Cuadrados medianos">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="5.2" height="5.2" rx="1.2"/><rect x="9.4" y="3" width="5.2" height="5.2" rx="1.2"/><rect x="15.8" y="3" width="5.2" height="5.2" rx="1.2"/><rect x="3" y="9.4" width="5.2" height="5.2" rx="1.2"/><rect x="9.4" y="9.4" width="5.2" height="5.2" rx="1.2"/><rect x="15.8" y="9.4" width="5.2" height="5.2" rx="1.2"/><rect x="3" y="15.8" width="5.2" height="5.2" rx="1.2"/><rect x="9.4" y="15.8" width="5.2" height="5.2" rx="1.2"/><rect x="15.8" y="15.8" width="5.2" height="5.2" rx="1.2"/></svg>
+      </button>
+      <button type="button" class="vbtn ${cur === 'sq-small' ? 'active' : ''}" data-mode="sq-small" onclick="setViewMode('sq-small')" title="Cuadrados pequeños" aria-label="Cuadrados pequeños">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="3.8" height="3.8" rx="1"/><rect x="7.7" y="3" width="3.8" height="3.8" rx="1"/><rect x="12.4" y="3" width="3.8" height="3.8" rx="1"/><rect x="17.1" y="3" width="3.8" height="3.8" rx="1"/><rect x="3" y="7.7" width="3.8" height="3.8" rx="1"/><rect x="7.7" y="7.7" width="3.8" height="3.8" rx="1"/><rect x="12.4" y="7.7" width="3.8" height="3.8" rx="1"/><rect x="17.1" y="7.7" width="3.8" height="3.8" rx="1"/><rect x="3" y="12.4" width="3.8" height="3.8" rx="1"/><rect x="7.7" y="12.4" width="3.8" height="3.8" rx="1"/><rect x="12.4" y="12.4" width="3.8" height="3.8" rx="1"/><rect x="17.1" y="12.4" width="3.8" height="3.8" rx="1"/><rect x="3" y="17.1" width="3.8" height="3.8" rx="1"/><rect x="7.7" y="17.1" width="3.8" height="3.8" rx="1"/><rect x="12.4" y="17.1" width="3.8" height="3.8" rx="1"/><rect x="17.1" y="17.1" width="3.8" height="3.8" rx="1"/></svg>
+      </button>
+    </div>`;
+}
+
+function renderMouseIconSvg() {
+  return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a6 6 0 0 0-6 6v8a6 6 0 0 0 12 0V8a6 6 0 0 0-6-6zm1 6.5h-2V5.5h2v3z"/></svg>`;
+}
+
+async function init(forceSync = false) {
+  setPlayingMode(false);
+  hydrateLocalStateIfNeeded();
+  checkDailyDateAndEvents();
+  applyTheme();
+  renderHomeView();
+
+  if (!forceSync) {
+    scheduleIdleWork(() => {
+      backgroundRefreshDrive().then(() => {
+        preloadPhasedQuizzesInBackground();
+      });
+    }, 120);
+    return;
+  }
+
+  await home({ forceRemote: true });
+  scheduleIdleWork(preloadPhasedQuizzesInBackground, 200);
+}
+
+async function backgroundRefreshDrive() {
+  if (S.syncing) return;
+  S.syncing = true;
+  try {
+    await gas('ping');
+    S.connected = true;
+    const [dFolders, rp] = await Promise.all([
+      gas('listFolders').catch(() => null),
+      gas('getPrefs').catch(() => null)
+    ]);
+    let changed = false;
+    if (rp && rp.prefs) {
+      S.remotePrefs = rp.prefs;
+      const merged = pref();
+      updateActiveAccount({
+        t: merged.t,
+        themeMode: merged.themeMode,
+        viewMode: merged.viewMode,
+        palette: merged.palette,
+        img: merged.img,
+        mistakes: merged.mistakes,
+        progress: merged.progress
+      });
+      checkDailyDateAndEvents();
+      applyTheme();
+      changed = true;
+    }
+    if (dFolders && Array.isArray(dFolders.folders) && dFolders.folders.length) {
+      const prevJson = JSON.stringify(S.folders);
+      const localImgMap = {};
+      for (const oldF of (S.folders || [])) {
+        if (oldF && oldF.id && oldF.img) localImgMap[oldF.id] = oldF.img;
+      }
+      const nextFolders = dFolders.folders.map(f => ({
+        ...f,
+        img: f.img || localImgMap[f.id] || null
+      }));
+      const nextJson = JSON.stringify(nextFolders);
+      S.folders = nextFolders;
+      applySavedFolderCustomizations();
+      S.lastSyncAt = Date.now();
+      saveDriveCache();
+      if (prevJson !== nextJson && !S.cur && !S.g) {
+        renderHomeView();
+      }
+      changed = true;
+    }
+    if (changed) saveDriveCache();
+  } catch (e) {
+    S.connected = false;
+  } finally {
+    S.syncing = false;
+  }
+}
+
+function getInitialLetterForRecent(r) {
+  const src = String((r && (r.folderTitle || r.title)) || 'Q').trim();
+  const match = /[A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9]/.exec(src);
+  return match ? match[0].toUpperCase() : 'Q';
+}
+
+function renderRecentBarHtml() {
+  const recent = (S.recentQuizzes || []).slice(0, 6);
+  if (!recent.length) return '';
+  return `
+    <div class="glass panel" style="padding:14px 18px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <span class="mu" style="font-size:13px">Recientes</span>
+      </div>
+      <div class="recents-row">
+        ${recent.map(r => {
+          const initial = getInitialLetterForRecent(r);
+          const labelTitle = `${r.title || 'Cuestionario'} · ${r.folderTitle || 'Carpeta'}`;
+          return `<button type="button" class="lg-initial-circle" title="${esc(labelTitle)}" aria-label="${esc(labelTitle)}" onclick="openModeSelector({kind:'quiz',id:'${esc(r.id)}',scopeId:'${esc(r.id)}',label:${JSON.stringify('🎮 ' + (r.title || 'Cuestionario'))},meta:${JSON.stringify({ id: r.id, title: r.title, folderId: r.folderId, folderTitle: r.folderTitle })}})">${esc(initial)}</button>`;
+        }).join('')}
+      </div>
+    </div>`;
+}
+
+function renderHomeView() {
+  if (S.cur || S.g) return;
+  const p = pref();
+  const prog = p.progress;
+  const streakDays = Math.max(0, Number(prog.streakDays) || 0);
+  const syncLabel = S.syncing ? '⏳ Sincronizando…' : '🔄 Sincronizar';
+  const eventBadgeHtml = S.activeEventObj
+    ? `<span class="pill" onclick="settingsModal()" style="margin-top:6px">🎉 ${esc(S.activeEventObj.name || 'Evento activo')}</span>`
+    : '';
+
+  const streakBarHtml = `
+    <div class="glass streak-bar">
+      <div class="streak-main">
+        <span>🔥</span>
+        <span>${streakDays} ${streakDays === 1 ? 'día de racha' : 'días de racha'}</span>
+      </div>
+      <span class="streak-sub">${prog.lastStreakDate === getTodayIsoDate() ? 'Activo hoy' : 'Juega hoy para sumar'}</span>
+    </div>`;
+
+  const topHeader = `
+    ${streakBarHtml}
+    <header>
+      <div>
+        <h1>Mis temas</h1>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">
+          <span class="pill" onclick="settingsModal()" title="Ajustes y temas">👤 ${esc(p.accountName)} ▾</span>
+          <span class="pill sync" onclick="home({forceRemote:true})" title="Actualizar desde Drive">${syncLabel}</span>
+          ${eventBadgeHtml}
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn mix" id="mixBtn" onclick="playMixQuiz()" title="Mezcla preguntas de todos los juegos">🧬 Mix</button>
+        <button class="btn pri" onclick="newFolder()">＋ Nueva carpeta</button>
+      </div>
+    </header>
+    <div class="toolbar-sub">
+      <span class="mu">Vista de carpetas:</span>
+      ${renderViewSwitcherHtml()}
+    </div>`;
+
+  const viewClass = 'mode-' + (p.viewMode || 'sq-medium');
+  const g = (S.folders || []).map(f => {
+    const hasImg = Boolean(f && f.img);
+    const bgLayer = hasImg ? `<span class="fbg" style="background-image:url(${esc(f.img)})"></span><span class="fscrim"></span>` : '';
+    return `
+    <div class="f-item">
+      <button class="glass card ${hasImg ? 'has-fimg' : ''}" onclick="openFolder('${esc(f.id)}')">
+        ${bgLayer}
+        <span class="ic">${hasImg ? '🖼️' : '📁'}</span>
+        <b>${esc(f.title)}</b>
+      </button>
+      <div class="up">
+        <button class="btn" title="Editar, imagen o eliminar carpeta" onclick="event.stopPropagation();editFolder('${esc(f.id)}')">✎</button>
+        <button class="btn bulk" title="Carga masiva (subir archivo o pegar preguntas)" onclick="event.stopPropagation();bulkModal('${esc(f.id)}')">⚡</button>
+      </div>
+    </div>`;
+  }).join('');
+
+  const recentBottomHtml = renderRecentBarHtml();
+  $('#app').innerHTML = topHeader + (g
+    ? `<div id="foldersWrap" class="folders-wrap ${viewClass}">${g}</div>`
+    : '<div class="glass panel"><p class="mu">Aún no tienes carpetas. Crea una o haz clic en <b>＋ Nueva carpeta</b> para comenzar.</p></div>') + (recentBottomHtml ? `<div style="margin-top:18px">${recentBottomHtml}</div>` : '');
+  applyFoldersViewMode();
+  updateLevelCircleBadge(false);
+}
+
+async function home(opts = {}) {
+  clearTimerBarLoop();
+  resetNavigationLocks();
+  S.g = null;
+  setPlayingMode(false);
+  S.cur = null;
+  closeM();
+  hydrateLocalStateIfNeeded();
+  checkDailyDateAndEvents();
+  applyTheme();
+  renderHomeView();
+
+  if (opts.skipRemote) {
+    return;
+  }
+
+  if (opts.forceRemote) {
+    S.syncing = true;
+    renderHomeView();
+    try {
+      const d = await gas('listFolders');
+      if (d && Array.isArray(d.folders) && d.folders.length) {
+        const localImgMap = {};
+        for (const oldF of (S.folders || [])) {
+          if (oldF && oldF.id && oldF.img) localImgMap[oldF.id] = oldF.img;
+        }
+        S.folders = d.folders.map(f => ({
+          ...f,
+          img: f.img || localImgMap[f.id] || null
+        }));
+        applySavedFolderCustomizations();
+      } else {
+        hydrateLocalStateIfNeeded();
+      }
+      S.lastSyncAt = Date.now();
+      saveDriveCache();
+      toast('Carpetas actualizadas', 1800);
+      scheduleIdleWork(preloadPhasedQuizzesInBackground, 140);
+    } catch (e) {
+      hydrateLocalStateIfNeeded();
+      toast('Usando datos locales guardados', 2000);
+    } finally {
+      S.syncing = false;
+      if (!S.cur && !S.g) renderHomeView();
+    }
+  } else {
+    scheduleIdleWork(() => {
+      backgroundRefreshDrive().then(() => {
+        preloadPhasedQuizzesInBackground();
+      });
+    }, 120);
+  }
+}
+
+function parseQuizContent(res) {
+  const raw = String((res && res.content) || '').trim();
+  if (!raw) return null;
+  if (raw.startsWith('{')) {
+    const d = JSON.parse(raw);
+    if (d && Array.isArray(d.preguntas) && d.preguntas.length) {
+      return {
+        titulo: d.titulo || (res.title || 'Cuestionario').replace(/\.quiz\.json$|\.json$|\.txt$|\.md$/i, ''),
+        preguntas: d.preguntas
+      };
+    }
+    return null;
+  }
+  const parsed = parseCustomFormat(raw);
+  if (!parsed.length) return null;
+  return {
+    titulo: (res.title || 'Cuestionario').replace(/\.quiz\.json$|\.json$|\.txt$|\.md$/i, ''),
+    preguntas: parsed
+  };
+}
+
+async function playRandomQuiz() {
+  hydrateLocalStateIfNeeded();
+  if (!S.folders.length) {
+    toast('Primero crea una carpeta y agrega un cuestionario');
+    return;
+  }
+  const btn = $('#rndFloat');
+  if (btn) btn.disabled = true;
+  toast('Eligiendo un juego aleatorio…', 1800);
+  try {
+    const allGames = [];
+    for (const folder of S.folders) {
+      let list = (S.quizCache && Array.isArray(S.quizCache['list_' + folder.id])) ? S.quizCache['list_' + folder.id] : null;
+      if (!list) {
+        try {
+          const d = await gas('listQuizzes', { folderId: folder.id });
+          list = d.quizzes || [];
+        } catch (e) {
+          list = [];
+        }
+        if (!S.quizCache) S.quizCache = {};
+        S.quizCache['list_' + folder.id] = list;
+      }
+      for (const qFile of list) {
+        const cleanTitle = String((qFile && qFile.title) || '').replace(/\.quiz\.json$|\.json$|\.txt$|\.md$/i, '');
+        if (!isLevelQuizTitle(cleanTitle)) {
+          allGames.push({ folder, quiz: qFile });
+        }
+      }
+    }
+    saveDriveCache();
+    if (!allGames.length) {
+      toast('No se encontraron juegos en tus carpetas todavía');
+      return;
+    }
+    const pick = allGames[Math.floor(Math.random() * allGames.length)];
+    S.cur = pick.folder;
+    await play(pick.quiz.id, {
+      id: pick.quiz.id,
+      title: String(pick.quiz.title || 'Cuestionario').replace(/\.quiz\.json$|\.json$|\.txt$|\.md$/i, ''),
+      folderId: pick.folder.id,
+      folderTitle: pick.folder.title
+    });
+  } catch (e) {
+    err(e);
+  } finally {
+    if ($('#rndFloat')) $('#rndFloat').disabled = false;
+  }
+}
+
+function registerPlayTarget(target) {
+  if (!S.playTargets) S.playTargets = {};
+  const token = 'pt_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+  S.playTargets[token] = target;
+  return token;
+}
+
+function openModeSelectorByToken(token) {
+  const t = S.playTargets && S.playTargets[token];
+  if (t) openModeSelector(t);
+}
+
+function openModeSelector(target) {
+  const scopeId = (target && target.scopeId) || 'global';
+  const label = (target && target.label) || 'Cuestionario';
+  const bestNoFail = getRecord('no_fail', scopeId);
+  const bestRush = getRecord('rush_bar', scopeId);
+  const tok = registerPlayTarget(target);
+
+  modal(`<h2>Elige modo de juego</h2>
+    <p class="mu" style="margin-bottom:8px">${esc(label)}</p>
+    <div class="mode-grid">
+      <button type="button" class="mode-card" onclick="closeM();launchTargetByToken('${tok}','classic')">
+        <b><span>🎯 Ronda inteligente (70% errores / 30% nuevas)</span></b>
+        <span class="mu">Sin límite de tiempo; prioriza preguntas que fallaste antes.</span>
+      </button>
+      <button type="button" class="mode-card" onclick="closeM();launchTargetByToken('${tok}','no_fail')">
+        <b><span>💀 Sin fallos (1 error y pierdes)</span><span class="rec-pill">🏆 Récord: ${bestNoFail}</span></b>
+        <span class="mu">Si fallas o se acaba la barra, termina la partida y guarda tu récord.</span>
+      </button>
+      <button type="button" class="mode-card" onclick="closeM();launchTargetByToken('${tok}','rush_bar')">
+        <b><span>⏳ Barra acelerada</span><span class="rec-pill">🏆 Récord: ${bestRush}</span></b>
+        <span class="mu">Avanza automáticamente al acertar; la barra acelera en cada pregunta.</span>
+      </button>
+    </div>
+    <div style="display:flex;justify-content:flex-end">
+      <button type="button" class="btn" onclick="closeM()">Cancelar</button>
+    </div>`);
+}
+
+async function launchTargetByToken(token, mode) {
+  const target = S.playTargets && S.playTargets[token];
+  if (!target) return;
+  await launchTargetWithMode(target, mode);
+}
+
+async function launchTargetWithMode(target, mode) {
+  if (!target) return;
+  if (target.kind === 'mix') {
+    await executeMixQuiz(mode);
+  } else if (target.kind === 'quiz') {
+    await play(target.id, target.meta || null, mode);
+  }
+}
+
+function playMixQuiz() {
+  hydrateLocalStateIfNeeded();
+  if (!S.folders.length) {
+    toast('Primero crea carpetas y agrega juegos para crear el Mix');
+    return;
+  }
+  openModeSelector({ kind: 'mix', scopeId: 'mix_all', label: '🧬 Mix de todos los temas' });
+}
+
+async function executeMixQuiz(mode = 'classic') {
+  hydrateLocalStateIfNeeded();
+  if (!S.folders.length) {
+    toast('Primero crea carpetas y agrega juegos para crear el Mix');
+    return;
+  }
+  const btn = $('#mixBtn');
+  if (btn) btn.disabled = true;
+  toast('Reuniendo preguntas de tus carpetas para el Mix…', 1800);
+  try {
+    const pool = [];
+    for (const folder of S.folders) {
+      let list = (S.quizCache && Array.isArray(S.quizCache['list_' + folder.id])) ? S.quizCache['list_' + folder.id] : null;
+      if (!list) {
+        try {
+          const d = await gas('listQuizzes', { folderId: folder.id });
+          list = d.quizzes || [];
+        } catch (e) {
+          list = [];
+        }
+        if (!S.quizCache) S.quizCache = {};
+        S.quizCache['list_' + folder.id] = list;
+      }
+      for (const qFile of list) {
+        const cleanTitle = String((qFile && qFile.title) || '').replace(/\.quiz\.json$|\.json$|\.txt$|\.md$/i, '');
+        if (isLevelQuizTitle(cleanTitle)) continue;
+        try {
+          let parsed = (S.quizCache && S.quizCache['quiz_' + qFile.id]) || null;
+          if (!parsed) {
+            const res = await gas('readQuiz', { fileId: qFile.id });
+            parsed = parseQuizContent(res);
+            if (parsed && S.quizCache) S.quizCache['quiz_' + qFile.id] = parsed;
+          }
+          if (parsed && parsed.preguntas.length) {
+            for (const item of parsed.preguntas) {
+              pool.push({
+                ...item,
+                q: cleanQuestionText(item.q)
+              });
+            }
+          }
+        } catch (e) {}
+      }
+    }
+    saveDriveCache();
+    if (!pool.length) {
+      const fallbackPool = resolveFallbackBank({ replayId: 'mix_all' });
+      if (!fallbackPool.length) {
+        toast('No se encontraron preguntas válidas en tus juegos para el Mix');
+        return;
+      }
+      S.cur = null;
+      startQuizSession('mix_all', { titulo: 'Mix de todos los juegos', preguntas: fallbackPool }, mode);
+      return;
+    }
+    S.cur = null;
+    startQuizSession('mix_all', { titulo: 'Mix de todos los juegos', preguntas: pool }, mode);
+  } catch (e) {
+    err(e);
+  } finally {
+    if ($('#mixBtn')) $('#mixBtn').disabled = false;
+  }
+}
+
+function modal(html) {
+  $('#modal').innerHTML = '<div class="ov" onclick="if(event.target===this)closeM()"><div class="glass panel">' + html + '</div></div>';
+}
+
+function closeM() {
+  $('#modal').innerHTML = '';
+}
+
+function newFolder() {
+  modal(`<h2>Nueva carpeta</h2>
+    <label>Nombre del tema</label>
+    <input type="text" id="fn" placeholder="Ej. Biología celular" onkeydown="if(event.key==='Enter')makeFolder()">
+    <div style="display:flex;gap:10px;justify-content:flex-end">
+      <button class="btn" onclick="closeM()">Cancelar</button>
+      <button class="btn pri" id="fb" onclick="makeFolder()">Crear</button>
+    </div>`);
+  setTimeout(() => { if ($('#fn')) $('#fn').focus(); }, 50);
+}
+
+async function makeFolder() {
+  const n = $('#fn').value.trim();
+  if (!n) return;
+  $('#fb').disabled = true;
+  try {
+    let newId = 'local_f_' + Date.now();
+    try {
+      const created = await gas('createFolder', { title: n });
+      if (created && (created.id || created.folderId)) newId = created.id || created.folderId;
+    } catch (remoteErr) {}
+    S.folders = [...(S.folders || []), { id: newId, title: n, img: null }];
+    if (!S.quizCache) S.quizCache = {};
+    S.quizCache['list_' + newId] = [];
+    saveFolderCustom(newId, n, { title: n });
+    saveDriveCache();
+    closeM();
+    renderHomeView();
+    toast('Carpeta creada');
+  } catch (e) {
+    err(e);
+    $('#fb').disabled = false;
+  }
+}
+
+function isLevelQuizTitle(cleanTitle) {
+  return /\s-\s*Nivel\s*\d+\s*$/i.test(String(cleanTitle || ''));
+}
+
+function getQuizLevelsForFile(fileId, folderId, cleanName) {
+  let found = findLevelsInFolder(folderId, cleanName);
+  if (!found || !found.length) {
+    const saved = loadSavedLevels(fileId);
+    if (saved && saved.length) found = saved;
+  }
+  return Array.isArray(found) ? found : [];
+}
+
+function renderFolderView(id) {
+  hydrateLocalStateIfNeeded();
+  if (!S.cur || S.cur.id !== id) {
+    S.cur = S.folders.find(f => f.id === id) || { id, title: 'Carpeta' };
+  }
+  const p = pref();
+  const cachedForFolder = (S.quizCache && Array.isArray(S.quizCache['list_' + id])) ? S.quizCache['list_' + id] : [];
+  const sourceList = (Array.isArray(S.quizzes) && S.quizzes.length) ? S.quizzes : cachedForFolder;
+  const visibleQuizzes = sourceList.filter(f => {
+    const cleanName = f.title.replace(/\.quiz\.json$|\.json$|\.txt$|\.md$/i, '');
+    return !isLevelQuizTitle(cleanName);
+  });
+
+  const l = visibleQuizzes.map(f => {
+    const mCount = Object.keys((p.mistakes && p.mistakes[f.id]) || {}).length;
+    const badge = mCount > 0 ? `<span class="pill warn" style="font-size:11px;padding:2px 8px">🔁 ${mCount} por repasar</span>` : '';
+    const cleanName = f.title.replace(/\.quiz\.json$|\.json$|\.txt$|\.md$/i, '');
+    const existingLevels = getQuizLevelsForFile(f.id, id, cleanName);
+    const hasLevels = existingLevels.length > 0;
+
+    const fullQuizTok = registerPlayTarget({
+      kind: 'quiz',
+      id: f.id,
+      scopeId: f.id,
+      label: '🎮 ' + cleanName + ' (Completo)',
+      meta: { id: f.id, title: cleanName, folderId: id, folderTitle: S.cur.title }
+    });
+
+    const levelsBtn = hasLevels
+      ? `<button type="button" class="btn pri" style="padding:5px 12px;font-size:12.5px" title="Ver Completo y los ${existingLevels.length} niveles" onclick="openQuizLevelsMenu('${esc(f.id)}')">Niveles (${existingLevels.length})</button>`
+      : `<button type="button" class="btn bulk" style="padding:5px 12px;font-size:12.5px" title="Dividir a niveles aleatorios manteniendo el archivo original" onclick="createLevelsForQuiz('${esc(f.id)}')">Dividir a niveles</button>`;
+
+    return `<div class="glass row" onclick="openModeSelectorByToken('${fullQuizTok}')">
+      <div style="display:flex;flex-direction:column;gap:4px;min-width:0">
+        <span>🎮 ${esc(cleanName)}</span>
+        ${badge}
+      </div>
+      <div class="row-actions" onclick="event.stopPropagation()">
+        ${levelsBtn}
+        <button class="btn" style="padding:4px 12px" title="Editar, mover o eliminar" onclick="editQuiz('${esc(f.id)}')">✎</button>
+        <button type="button" class="mouse-play-btn" title="Jugar cuestionario completo" aria-label="Jugar cuestionario completo" onclick="openModeSelectorByToken('${fullQuizTok}')">${renderMouseIconSvg()}</button>
+      </div>
+    </div>`;
+  }).join('');
+
+  $('#app').innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap" class="back">
+      <button type="button" class="btn" style="margin:0" onclick="home({skipRemote:true})">← Temas</button>
+      <button type="button" class="btn" style="margin:0;padding:7px 14px;font-size:13px" onclick="openFolder('${esc(id)}',{forceRemote:true})">🔄 Actualizar carpeta</button>
+    </div>
+    <header>
+      <h1>${esc(S.cur.title)}</h1>
+      <button class="btn bulk" onclick="bulkModal('${esc(id)}')">⚡ Carga masiva</button>
+    </header>
+    ${l ? '<div class="list">' + l + '</div>' : '<div class="glass panel"><p class="mu">Todavía no hay cuestionarios en esta carpeta. Usa <b>⚡ Carga masiva</b> para subir un archivo o pegar preguntas.</p></div>'}`;
+  updateLevelCircleBadge(false);
+}
+
+async function openFolder(id, opts = {}) {
+  clearTimerBarLoop();
+  resetNavigationLocks();
+  S.g = null;
+  setPlayingMode(false);
+  closeM();
+  hydrateLocalStateIfNeeded();
+  S.cur = S.folders.find(f => f.id === id) || { id, title: 'Carpeta' };
+
+  const cachedList = S.quizCache && Array.isArray(S.quizCache['list_' + id]) ? S.quizCache['list_' + id] : null;
+  if (cachedList) {
+    S.quizzes = cachedList;
+    renderFolderView(id);
+    if (!opts.forceRemote) return;
+  } else {
+    S.quizzes = [];
+    renderFolderView(id);
+  }
+
+  S.loadingFolderId = id;
+  try {
+    const d = await gas('listQuizzes', { folderId: id });
+    S.quizzes = (d && Array.isArray(d.quizzes)) ? d.quizzes : (cachedList || []);
+    if (!S.quizCache) S.quizCache = {};
+    S.quizCache['list_' + id] = S.quizzes;
+    saveDriveCache();
+    if (opts.forceRemote) toast('Carpeta actualizada', 1600);
+  } catch (e) {
+    if (cachedList) {
+      S.quizzes = cachedList;
+      if (opts.forceRemote) toast('Mostrando cuestionarios guardados en caché', 2000);
+    } else {
+      toast('Carpeta lista sin conexión remota', 2000);
+    }
+  } finally {
+    S.loadingFolderId = null;
+    if (!S.g && S.cur && S.cur.id === id) {
+      renderFolderView(id);
+    }
+  }
+}
+
+function parseCustomFormat(raw) {
+  const lines = raw.split(/\r?\n/);
+  const preguntas = [];
+  let current = null;
+
+  const flush = () => {
+    if (current && current.q && current.o.length >= 2) {
+      let ansIdx = current.o.findIndex(opt => /\*\s*$/.test(opt));
+      const cleanOpts = current.o.map(opt => opt.replace(/\*\s*$/, '').trim());
+      if (ansIdx < 0) ansIdx = 0;
+      preguntas.push({
+        q: cleanQuestionText(current.q),
+        o: cleanOpts,
+        a: ansIdx,
+        e: (current.e || '').trim()
+      });
+    }
+  };
+
+  for (const line of lines) {
+    const t = line.trim();
+    if (!t) continue;
+    if (t.startsWith('*')) {
+      flush();
+      current = { q: t.replace(/^\*+\s*/, ''), o: [], e: '' };
+    } else if (t.startsWith('-') && current) {
+      const optText = t.replace(/^-+\s*/, '');
+      if (optText) current.o.push(optText);
+    } else if (t.startsWith('>') && current) {
+      const expText = t.replace(/^>+\s*/, '');
+      current.e = current.e ? (current.e + ' ' + expText) : expText;
+    } else if (current && current.o.length === 0) {
+      current.q += ' ' + t;
+    }
+  }
+  flush();
+  return preguntas;
+}
+
+function bulkModal(fid) {
+  S.up = fid;
+  const folderObj = S.folders.find(f => f.id === fid);
+  const folderName = folderObj ? folderObj.title : 'Carpeta';
+  modal(`<h2>⚡ Carga masiva</h2>
+    <p class="mu" style="margin-bottom:10px">Destino: <b>${esc(folderName)}</b> · Se jugarán hasta 30 preguntas aleatorias por ronda.</p>
+    <label>Subir archivo (.docx, .txt, .md, .json)</label>
+    <input type="file" id="bFile" accept=".docx,.txt,.md,.json" style="margin:6px 0 12px;width:100%">
+    <label>Título del cuestionario</label>
+    <input type="text" id="bTitle" placeholder="Ej. Banco de preguntas - Tema 1">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px">
+      <label style="margin:0">Pega o escribe tus preguntas (* pregunta / - opciones)</label>
+      <div style="display:flex;gap:6px">
+        <button type="button" class="chip" onclick="insertBulkSample()">Ver ejemplo</button>
+        <button type="button" class="chip" onclick="clearBulk()">Limpiar</button>
+      </div>
+    </div>
+    <textarea id="bText" style="min-height:175px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px" oninput="updateBulkCount()" placeholder="* ¿Cuál es la capital de Canadá?&#10;- Ottawa *&#10;- Toronto&#10;- Vancouver&#10;- Montreal&#10;> Ottawa es la capital desde 1857."></textarea>
+    <p class="mu" id="bCount" style="margin-top:-4px;margin-bottom:12px">0 preguntas detectadas</p>
+    <details style="margin-bottom:12px">
+      <summary class="mu" style="cursor:pointer">ℹ️ Reglas de formato rápido</summary>
+      <div class="codebox">* Escribe la pregunta después del asterisco
+- Primera opción (correcta si pones * al final, o si ninguna lleva *)
+- Segunda opción *
+- Tercera opción
+- Cuarta opción
+> Explicación opcional después del signo mayor que</div>
+    </details>
+    <div style="display:flex;gap:10px;justify-content:flex-end">
+      <button class="btn" onclick="closeM()">Cancelar</button>
+      <button class="btn pri" id="bSave" onclick="saveBulkQuiz()">Guardar cuestionario</button>
+    </div>`);
+
+  $('#bFile').onchange = async e => {
+    const f = e.target.files[0];
+    if (!f) return;
+    $('#bCount').textContent = 'Leyendo archivo…';
+    try {
+      if (!$('#bTitle').value.trim()) {
+        $('#bTitle').value = f.name.replace(/\.(docx|txt|md|json)$/i, '').replace(/[_-]+/g, ' ').trim();
+      }
+      if (/\.docx$/i.test(f.name)) {
+        const mm = await ensureMammothLoaded();
+        if (mm && mm.extractRawText) {
+          const r = await mm.extractRawText({ arrayBuffer: await f.arrayBuffer() });
+          $('#bText').value = r.value.trim();
+        } else {
+          $('#bText').value = (await f.text()).trim();
+        }
+      } else {
+        $('#bText').value = (await f.text()).trim();
+      }
+      updateBulkCount();
+    } catch (x) {
+      $('#bCount').textContent = 'No se pudo leer el archivo seleccionado';
+    }
+  };
+}
+
+function insertBulkSample() {
+  const sample = `* ¿Cuál es la capital de Canadá?
+- Ottawa *
+- Toronto
+- Vancouver
+- Montreal
+> Ottawa fue elegida como capital de Canadá en 1857.
+
+* ¿Qué elemento químico tiene el símbolo Au?
+- Plata
+- Oro *
+- Aluminio
+- Argón
+> Au proviene del latín aurum, que significa oro.
+
+* ¿En qué año llegó el ser humano a la Luna?
+- 1969 *
+- 1965
+- 1971
+- 1975`;
+  const ta = $('#bText');
+  ta.value = ta.value.trim() ? (ta.value.trim() + '\n\n' + sample) : sample;
+  if (!$('#bTitle').value.trim()) $('#bTitle').value = 'Cuestionario de ejemplo';
+  updateBulkCount();
+}
+
+function clearBulk() {
+  $('#bText').value = '';
+  updateBulkCount();
+}
+
+function parseBulkOrJson(raw) {
+  const t = raw.trim();
+  if (t.startsWith('{')) {
+    const obj = JSON.parse(t);
+    if (obj && Array.isArray(obj.preguntas)) return obj.preguntas;
+  }
+  return parseCustomFormat(t);
+}
+
+function updateBulkCount() {
+  const raw = ($('#bText') && $('#bText').value) || '';
+  let list = [];
+  try { list = parseBulkOrJson(raw); } catch (e) {}
+  const el = $('#bCount');
+  if (!el) return;
+  if (list.length > 0) {
+    el.innerHTML = `<span style="color:var(--ok)">✅ ${list.length} pregunta${list.length === 1 ? '' : 's'} detectada${list.length === 1 ? '' : 's'} lista${list.length === 1 ? '' : 's'} para guardar</span>`;
+  } else {
+    el.textContent = '0 preguntas detectadas (usa * para la pregunta y - para al menos 2 opciones)';
+  }
+}
+
+async function saveBulkQuiz() {
+  const raw = $('#bText').value.trim();
+  if (!raw) return toast('Pega tus preguntas o selecciona un archivo primero');
+  let preguntas = [];
+  try { preguntas = parseBulkOrJson(raw); } catch (e) {}
+  if (!preguntas.length) {
+    return toast('No se detectaron preguntas válidas. Revisa que inicien con * y tengan opciones con -', 4200);
+  }
+  const title = ($('#bTitle').value.trim() || 'Banco de preguntas').replace(/[\/:*?"<>|]/g, '').slice(0, 60);
+  const btn = $('#bSave');
+  btn.disabled = true;
+  $('#bCount').textContent = 'Guardando ' + preguntas.length + ' preguntas…';
+  try {
+    const out = { titulo: title, preguntas };
+    let qId = 'local_q_' + Date.now();
+    if (String(S.up || '').indexOf('demo_') !== 0) {
+      try {
+        const saved = await gas('saveQuiz', { folderId: S.up, title: title + '.quiz.json', content: JSON.stringify(out) });
+        if (saved && (saved.id || saved.fileId)) qId = saved.id || saved.fileId;
+      } catch (remoteSaveErr) {}
+    }
+    if (!S.quizCache) S.quizCache = {};
+    S.quizCache['quiz_' + qId] = out;
+    const prevList = Array.isArray(S.quizCache['list_' + S.up]) ? S.quizCache['list_' + S.up] : (S.cur && S.cur.id === S.up ? (S.quizzes || []) : []);
+    const updatedList = [...prevList, { id: qId, title: title + '.quiz.json' }];
+    S.quizCache['list_' + S.up] = updatedList;
+    if (S.cur && S.cur.id === S.up) S.quizzes = updatedList;
+    const targetFolder = S.folders.find(f => f.id === S.up);
+    touchRecentQuiz({ id: qId, title, folderId: S.up, folderTitle: targetFolder ? targetFolder.title : 'Carpeta' });
+    saveDriveCache();
+    closeM();
+    toast('Guardado (' + preguntas.length + ' preguntas)');
+    if (S.cur && S.cur.id === S.up) renderFolderView(S.up);
+  } catch (e) {
+    err(e);
+    btn.disabled = false;
+    updateBulkCount();
+  }
+}
+
+function buildSmartRound(fileId, allQuestions, quizTitle = '') {
+  const p = pref();
+  const quizMistakes = (p.mistakes && p.mistakes[fileId]) || {};
+  const missedPool = [];
+  const freshPool = [];
+
+  for (const item of allQuestions) {
+    const k = qKey(item.q);
+    const weight = quizMistakes[k] || 0;
+    if (weight > 0) {
+      missedPool.push({ ...item, _k: k, _w: weight, _isReview: true });
+    } else {
+      freshPool.push({ ...item, _k: k, _w: 0, _isReview: false });
+    }
+  }
+
+  missedPool.sort((a, b) => (b._w - a._w) || (Math.random() - 0.5));
+  const shuffledFresh = shuffle(freshPool);
+
+  const isSpecificLevel = String(fileId || '').indexOf('local_lvl_') === 0 || isLevelQuizTitle(quizTitle);
+  const totalRound = isSpecificLevel ? allQuestions.length : Math.min(DEFAULT_COUNT, allQuestions.length);
+  const targetMissedCount = Math.round(totalRound * 0.70);
+  const targetFreshCount = totalRound - targetMissedCount;
+
+  let chosenMissed = missedPool.slice(0, targetMissedCount);
+  let chosenFresh = shuffledFresh.slice(0, targetFreshCount);
+
+  if (chosenMissed.length < targetMissedCount) {
+    const extraNeeded = targetMissedCount - chosenMissed.length;
+    chosenFresh = chosenFresh.concat(shuffledFresh.slice(chosenFresh.length, chosenFresh.length + extraNeeded));
+  }
+  if (chosenFresh.length < targetFreshCount) {
+    const extraNeeded = targetFreshCount - chosenFresh.length;
+    chosenMissed = chosenMissed.concat(missedPool.slice(chosenMissed.length, chosenMissed.length + extraNeeded));
+  }
+
+  const combined = shuffle([...chosenMissed, ...chosenFresh]);
+  return {
+    questions: combined,
+    reviewCount: chosenMissed.length,
+    newCount: chosenFresh.length
+  };
+}
+
+function startQuizSession(id, d, mode = 'classic') {
+  clearTimerBarLoop();
+  resetNavigationLocks();
+  closeM();
+  setPlayingMode(true);
+  const fullBank = Array.isArray(d && d.preguntas) ? d.preguntas.map(item => ({
+    ...item,
+    q: cleanQuestionText(item.q)
+  })) : [];
+  const isEndlessPool = (mode === 'no_fail' || mode === 'rush_bar') && id === 'mix_all';
+  const roundQuestions = isEndlessPool ? shuffle(fullBank) : buildSmartRound(id, fullBank, d.titulo || '').questions;
+  const randomized = roundQuestions.map(item => {
+    const cleanQ = cleanQuestionText(item.q);
+    const correctText = item.o[item.a];
+    const mixedOpts = shuffle(item.o);
+    return {
+      ...item,
+      q: cleanQ,
+      o: mixedOpts,
+      a: mixedOpts.indexOf(correctText)
+    };
+  });
+  const folderId = (S.cur && S.cur.id) || '';
+  const folderTitle = (S.cur && S.cur.title) || 'Carpeta';
+  const replayKind = id === 'mix_all' ? 'mix' : 'quiz';
+  const replayTitle = d.titulo || 'Cuestionario';
+
+  S.lastRoundSnapshot = {
+    replayKind,
+    replayId: id,
+    replayTitle,
+    replayFolderId: folderId,
+    replayFolderTitle: folderTitle,
+    replayMode: mode || 'classic',
+    sourceQuestions: fullBank
+  };
+
+  S.g = {
+    t: replayTitle,
+    totalBank: fullBank.length,
+    reviewCount: randomized.filter(x => x._isReview).length,
+    newCount: randomized.filter(x => !x._isReview).length,
+    p: randomized,
+    i: 0,
+    s: 0,
+    xpEarned: 0,
+    done: false,
+    answeredOk: false,
+    failedOut: false,
+    mode: mode || 'classic',
+    id,
+    folderId,
+    folderTitle,
+    replayKind,
+    replayId: id,
+    replayTitle,
+    replayFolderId: folderId,
+    replayFolderTitle: folderTitle,
+    replayMode: mode || 'classic'
+  };
+  question();
+}
+
+function registerReplayPayload(payload) {
+  if (!S.replayStore) S.replayStore = {};
+  const token = 'rp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+  S.replayStore[token] = payload;
+  return token;
+}
+
+function resolveFallbackBank(payload) {
+  if (payload && Array.isArray(payload.sourceQuestions) && payload.sourceQuestions.length) {
+    return payload.sourceQuestions;
+  }
+  const targetId = payload && payload.replayId;
+  if (targetId && S.quizCache && S.quizCache['quiz_' + targetId] && Array.isArray(S.quizCache['quiz_' + targetId].preguntas)) {
+    return S.quizCache['quiz_' + targetId].preguntas;
+  }
+  const gathered = [];
+  if (S.quizCache) {
+    for (const k of Object.keys(S.quizCache)) {
+      if (k.indexOf('quiz_') === 0) {
+        const qObj = S.quizCache[k];
+        if (qObj && Array.isArray(qObj.preguntas)) {
+          for (const item of qObj.preguntas) gathered.push(item);
+        }
+      }
+    }
+  }
+  if (gathered.length) return gathered;
+  return [
+    ...DEMO_SEED.quizzesContent.demo_q_astronomia.preguntas,
+    ...DEMO_SEED.quizzesContent.demo_q_civilizaciones.preguntas
+  ];
+}
+
+async function replayFromToken(token, overrideMode = null) {
+  clearTimerBarLoop();
+  resetNavigationLocks();
+  closeM();
+  hydrateLocalStateIfNeeded();
+
+  const stored = (token && S.replayStore && S.replayStore[token]) || null;
+  const gRef = S.g || null;
+  const snap = S.lastRoundSnapshot || null;
+  const payload = {
+    replayKind: (stored && stored.replayKind) || (snap && snap.replayKind) || (gRef && gRef.replayKind) || 'quiz',
+    replayId: (stored && stored.replayId) || (snap && snap.replayId) || (gRef && gRef.replayId) || (gRef && gRef.id) || 'demo_q_astronomia',
+    replayTitle: (stored && stored.replayTitle) || (snap && snap.replayTitle) || (gRef && gRef.replayTitle) || (gRef && gRef.t) || 'Cuestionario',
+    replayFolderId: (stored && stored.replayFolderId) || (snap && snap.replayFolderId) || (gRef && gRef.replayFolderId) || (gRef && gRef.folderId) || (S.cur && S.cur.id) || '',
+    replayFolderTitle: (stored && stored.replayFolderTitle) || (snap && snap.replayFolderTitle) || (gRef && gRef.replayFolderTitle) || (gRef && gRef.folderTitle) || (S.cur && S.cur.title) || 'Carpeta',
+    replayMode: overrideMode || (stored && stored.replayMode) || (snap && snap.replayMode) || (gRef && gRef.replayMode) || (gRef && gRef.mode) || 'classic',
+    sourceQuestions: (stored && Array.isArray(stored.sourceQuestions) && stored.sourceQuestions.length)
+      ? stored.sourceQuestions
+      : ((snap && Array.isArray(snap.sourceQuestions) && snap.sourceQuestions.length)
+        ? snap.sourceQuestions
+        : ((gRef && Array.isArray(gRef.p) && gRef.p.length) ? gRef.p : []))
+  };
+
+  if (payload.replayFolderId) {
+    S.cur = S.folders.find(f => f.id === payload.replayFolderId) || { id: payload.replayFolderId, title: payload.replayFolderTitle || 'Carpeta' };
+  }
+
+  const immediateBank = resolveFallbackBank(payload);
+  if (immediateBank && immediateBank.length) {
+    startQuizSession(payload.replayId, {
+      titulo: payload.replayTitle,
+      preguntas: immediateBank
+    }, payload.replayMode);
+    return;
+  }
+
+  if (payload.replayKind === 'mix') {
+    await executeMixQuiz(payload.replayMode);
+  } else {
+    await play(payload.replayId, {
+      id: payload.replayId,
+      title: payload.replayTitle,
+      folderId: payload.replayFolderId,
+      folderTitle: payload.replayFolderTitle
+    }, payload.replayMode);
+  }
+}
+
+async function returnFromResults(folderId = '') {
+  clearTimerBarLoop();
+  resetNavigationLocks();
+  S.g = null;
+  setPlayingMode(false);
+  closeM();
+  hydrateLocalStateIfNeeded();
+
+  const targetFolderId = String(folderId || '').trim();
+  if (targetFolderId) {
+    await openFolder(targetFolderId, { forceRemote: false });
+  } else {
+    await home({ skipRemote: true });
+  }
+}
+
+async function rebuildOriginalQuizFile(fileId, meta = null, opts = {}) {
+  const cleanName = String((meta && meta.title) || '').replace(/\.quiz\.json$|\.json$|\.txt$|\.md$/i, '').trim() || 'Cuestionario';
+  const folderId = String((meta && meta.folderId) || (S.cur && S.cur.id) || '').trim();
+  const existing = S.quizCache && S.quizCache['quiz_' + fileId];
+  if (existing && Array.isArray(existing.preguntas) && existing.preguntas.length) {
+    return existing;
+  }
+
+  const gathered = [];
+  const seen = new Set();
+  const addItems = arr => {
+    if (!Array.isArray(arr)) return;
+    for (const item of arr) {
+      if (!item || !item.q || !Array.isArray(item.o) || item.o.length < 2) continue;
+      const k = qKey(item.q);
+      if (seen.has(k)) continue;
+      seen.add(k);
+      gathered.push({ ...item, q: cleanQuestionText(item.q) });
+    }
+  };
+
+  if (folderId) {
+    const levels = findLevelsInFolder(folderId, cleanName);
+    for (const lv of levels) {
+      let lvData = S.quizCache && S.quizCache['quiz_' + lv.id];
+      if (!lvData) {
+        try {
+          const res = await gas('readQuiz', { fileId: lv.id });
+          lvData = parseQuizContent(res);
+          if (lvData && S.quizCache) S.quizCache['quiz_' + lv.id] = lvData;
+        } catch (e) {}
+      }
+      if (lvData && Array.isArray(lvData.preguntas)) addItems(lvData.preguntas);
+    }
+  }
+
+  if (!gathered.length) {
+    addItems(resolveFallbackBank({ replayId: fileId }));
+  }
+
+  const rebuilt = { titulo: cleanName, preguntas: gathered };
+  if (!S.quizCache) S.quizCache = {};
+  S.quizCache['quiz_' + fileId] = rebuilt;
+  saveDriveCache();
+  if (!opts.silent) toast('Cuestionario original listo (' + gathered.length + ' preguntas)', 1800);
+  return rebuilt;
+}
+
+async function play(id, meta = null, mode = 'classic') {
+  clearTimerBarLoop();
+  resetNavigationLocks();
+  closeM();
+  hydrateLocalStateIfNeeded();
+  setPlayingMode(true);
+
+  const cachedQuiz = S.quizCache && S.quizCache['quiz_' + id];
+  if (cachedQuiz && Array.isArray(cachedQuiz.preguntas) && cachedQuiz.preguntas.length) {
+    if (meta && meta.folderId) {
+      S.cur = S.folders.find(f => f.id === meta.folderId) || { id: meta.folderId, title: meta.folderTitle || 'Carpeta' };
+    }
+    touchRecentQuiz(meta || { id, title: cachedQuiz.titulo || 'Cuestionario' });
+    startQuizSession(id, cachedQuiz, mode);
+    return;
+  }
+
+  $('#app').innerHTML = '<div class="glass panel"><p class="mu">Cargando cuestionario…</p></div>';
+  S.loadingQuizId = id;
+  try {
+    let d = null;
+    try {
+      const res = await gas('readQuiz', { fileId: id });
+      d = parseQuizContent(res);
+    } catch (remoteErr) {
+      d = await rebuildOriginalQuizFile(id, meta, { silent: true });
+    }
+    if (!d || !Array.isArray(d.preguntas) || !d.preguntas.length) {
+      d = {
+        titulo: (meta && meta.title) || 'Cuestionario',
+        preguntas: resolveFallbackBank({ replayId: id })
+      };
+    }
+    if (!S.quizCache) S.quizCache = {};
+    S.quizCache['quiz_' + id] = d;
+    if (meta && meta.folderId) {
+      S.cur = S.folders.find(f => f.id === meta.folderId) || { id: meta.folderId, title: meta.folderTitle || 'Carpeta' };
+    }
+    touchRecentQuiz(meta || { id, title: d.titulo || 'Cuestionario' });
+    saveDriveCache();
+    startQuizSession(id, d, mode);
+  } catch (e) {
+    setPlayingMode(false);
+    err(e);
+    if (S.cur) await openFolder(S.cur.id);
+    else await home({ skipRemote: true });
+  } finally {
+    S.loadingQuizId = null;
+  }
+}
+
+function onQuestionTap() {
+  if (!S.g || !S.g.done || S.g.failedOut) return;
+  if (S.g.mode === 'rush_bar') return;
+  if (S.g.mode === 'no_fail' && !S.g.answeredOk) return;
+  next();
+}
+
+function restartWholeRound() {
+  if (!S.g) return;
+  clearTimerBarLoop();
+  const g = S.g;
+  const freshPool = shuffle(g.p).map(item => {
+    const cleanQ = cleanQuestionText(item.q);
+    const correctText = item.o[item.a];
+    const mixedOpts = shuffle(item.o);
+    return { ...item, q: cleanQ, o: mixedOpts, a: mixedOpts.indexOf(correctText) };
+  });
+  S.g = {
+    ...g,
+    p: freshPool,
+    i: 0,
+    s: 0,
+    xpEarned: 0,
+    done: false,
+    answeredOk: false,
+    failedOut: false
+  };
+  toast('Reiniciando ronda desde el inicio…', 1400);
+  question();
+}
+
+function startBarCountdown(durationMs) {
+  clearTimerBarLoop();
+  const fillEl = $('#shrinkFill');
+  if (!fillEl) return;
+  const startedAt = performance.now();
+  const tick = (now) => {
+    if (!S.g || S.g.done) return;
+    const elapsed = now - startedAt;
+    const ratio = Math.max(0, 1 - (elapsed / durationMs));
+    fillEl.style.transform = 'scaleX(' + ratio.toFixed(4) + ')';
+    if (ratio > 0) {
+      S.timerRaf = requestAnimationFrame(tick);
+    } else {
+      onBarExpired();
+    }
+  };
+  S.timerRaf = requestAnimationFrame(tick);
+}
+
+function exitGameSession() {
+  clearTimerBarLoop();
+  S.syncing = false;
+  const targetFolderId = (S.cur && S.cur.id) ? S.cur.id : ((S.g && (S.g.replayFolderId || S.g.folderId)) || null);
+  S.g = null;
+  setPlayingMode(false);
+  closeM();
+  hydrateLocalStateIfNeeded();
+  if (targetFolderId) {
+    openFolder(targetFolderId);
+  } else {
+    home({ skipRemote: true });
+  }
+}
+
+function retryCurrentQuestion() {
+  if (!S.g) return;
+  clearTimerBarLoop();
+  const g = S.g;
+  const curItem = g.p[g.i];
+  const mixedOpts = shuffle(curItem.o);
+  const correctText = curItem.o[curItem.a];
+  g.p[g.i] = { ...curItem, o: mixedOpts, a: mixedOpts.indexOf(correctText) };
+  g.done = false;
+  g.answeredOk = false;
+  g.failedOut = false;
+  question();
+}
+
+function onBarExpired() {
+  const g = S.g;
+  if (!g || g.done) return;
+  g.done = true;
+  g.answeredOk = false;
+  clearTimerBarLoop();
+  const p = g.p[g.i];
+  recordAnswerOutcome(g.id, p._k, false);
+  document.querySelectorAll('.opt').forEach((b, j) => { b.disabled = true; if (j === p.a) b.classList.add('ok'); });
+  if (g.mode === 'no_fail') {
+    g.failedOut = true;
+    const qEl = $('#qTitle');
+    if (qEl) { qEl.classList.remove('ready'); qEl.style.cursor = 'default'; qEl.onclick = null; }
+    $('#fb').innerHTML = `
+      <div class="fb">
+        <b>💀 Se acabó la barra · ¡Perdiste!</b><br>
+        Respuesta: ${esc(p.o[p.a])}<br>
+        ${esc(p.e || '')}
+      </div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px">
+        <button class="btn" onclick="restartWholeRound()">↺ Intentar de nuevo</button>
+        <button class="btn pri" onclick="results()">Ver resultados</button>
+      </div>`;
+    return;
+  }
+  const qEl = $('#qTitle');
+  if (qEl && g.mode === 'classic') {
+    qEl.classList.add('ready');
+    qEl.title = 'Toca la pregunta para pasar a la siguiente';
+  }
+  const last = g.i === g.p.length - 1;
+  $('#fb').innerHTML = `
+    <div class="fb">
+      <b>⏳ Se acabó el tiempo de la barra</b><br>
+      Respuesta: ${esc(p.o[p.a])}<br>
+      ${esc(p.e || '')}
+      ${g.mode === 'classic' ? '<div class="mu" style="font-size:12px;margin-top:8px">💡 Toca la pregunta o el botón para continuar</div>' : ''}
+    </div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px">
+      <button class="btn" onclick="retryCurrentQuestion()">↺ Intentar de nuevo</button>
+      <button class="btn pri" onclick="next()">${last ? 'Ver resultados' : 'Siguiente ›'}</button>
+    </div>`;
+}
+
+function question() {
+  clearTimerBarLoop();
+  setPlayingMode(true);
+  const g = S.g, p = g.p[g.i];
+  g.done = false;
+  g.answeredOk = false;
+  const cleanQ = cleanQuestionText(p.q);
+  const badge = p._isReview
+    ? '<span class="tag-err">🔁 Repaso de error previo</span>'
+    : '<span class="tag-new">✨ Pregunta nueva</span>';
+  const modeTag = g.mode === 'no_fail'
+    ? `<span class="rec-pill">💀 Sin fallos · Récord: ${getRecord('no_fail', g.id)}</span>`
+    : g.mode === 'rush_bar'
+      ? `<span class="rec-pill">⏳ Barra acelerada · Récord: ${getRecord('rush_bar', g.id)}</span>`
+      : '';
+  const shrinkBarHtml = g.mode === 'rush_bar'
+    ? '<div class="tbar" aria-hidden="true"><i id="shrinkFill"></i></div>'
+    : '';
+
+  $('#app').innerHTML = `
+    <button type="button" class="btn back" onclick="exitGameSession()">← Salir</button>
+    <div class="glass panel">
+      <div class="mu" style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center">
+        <span>Pregunta ${g.i + 1} de ${g.p.length} (Banco: ${g.totalBank})</span>
+        <span style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${modeTag}<span>⭐ ${g.s}</span></span>
+      </div>
+      <div class="bar" style="margin-top:10px"><i style="width:${g.i / g.p.length * 100}%"></i></div>
+      ${shrinkBarHtml}
+      ${badge}
+      <h2 id="qTitle" class="q-advance" style="line-height:1.35" onclick="onQuestionTap()">${esc(cleanQ)}</h2>
+      ${p.o.map((o, k) => '<button class="opt" onclick="answer(' + k + ')">' + esc(o) + '</button>').join('')}
+      <div id="fb"></div>
+    </div>`;
+
+  if (g.mode === 'rush_bar') {
+    startBarCountdown(computeQuestionDurationMs(cleanQ, g.i));
+  }
+}
+
+function recordAnswerOutcome(fileId, qKeyStr, isCorrect) {
+  const p = pref();
+  if (!p.mistakes) p.mistakes = {};
+  if (!p.mistakes[fileId]) p.mistakes[fileId] = {};
+  const cur = p.mistakes[fileId][qKeyStr] || 0;
+  if (isCorrect) {
+    if (cur <= 1) delete p.mistakes[fileId][qKeyStr];
+    else p.mistakes[fileId][qKeyStr] = cur - 1;
+  } else {
+    p.mistakes[fileId][qKeyStr] = Math.min(5, cur + 2);
+  }
+  updateActiveAccount({ mistakes: p.mistakes });
+}
+
+function answer(k) {
+  const g = S.g, p = g.p[g.i];
+  if (!g || g.done) return;
+  g.done = true;
+  clearTimerBarLoop();
+  const ok = k === p.a;
+  g.answeredOk = ok;
+  if (ok) {
+    g.s++;
+    const gained = 15;
+    g.xpEarned = (g.xpEarned || 0) + gained;
+    const xpRes = awardExperienceXp(gained);
+    registerDailyStreakActivity();
+    if (xpRes.leveledUp) {
+      toast(`🎉 ¡Subiste al Nivel ${xpRes.level}! (+${gained} XP)`, 2800);
+    }
+  }
+  recordAnswerOutcome(g.id, p._k, ok);
+  document.querySelectorAll('.opt').forEach((b, j) => {
+    b.disabled = true;
+    if (j === p.a) b.classList.add('ok');
+    else if (j === k) b.classList.add('ko');
+  });
+
+  if (g.mode === 'rush_bar' && ok) {
+    toast('✅ ¡Correcto! +15 XP', 900);
+    S.timerTimeout = setTimeout(() => {
+      if (!S.g) return;
+      next();
+    }, 220);
+    return;
+  }
+
+  if (g.mode === 'no_fail' && !ok) {
+    g.failedOut = true;
+    const qEl = $('#qTitle');
+    if (qEl) { qEl.classList.remove('ready'); qEl.style.cursor = 'default'; qEl.onclick = null; }
+    $('#fb').innerHTML = `
+      <div class="fb">
+        <b>💀 ¡Te equivocaste y perdiste!</b><br>
+        Respuesta: ${esc(p.o[p.a])}<br>
+        ${esc(p.e || '')}
+      </div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px">
+        <button class="btn" onclick="restartWholeRound()">↺ Intentar de nuevo</button>
+        <button class="btn pri" onclick="results()">Ver resultados</button>
+      </div>`;
+    return;
+  }
+
+  const qEl = $('#qTitle');
+  if (qEl && (g.mode === 'classic' || (g.mode === 'no_fail' && ok))) {
+    qEl.classList.add('ready');
+    qEl.title = 'Toca la pregunta para pasar a la siguiente';
+  }
+  const last = g.i === g.p.length - 1;
+  $('#fb').innerHTML = `
+    <div class="fb">
+      <b>${ok ? '✅ ¡Correcto! (+15 XP)' : '❌ Incorrecto (se priorizará en futuras rondas)'}</b><br>
+      ${ok ? '' : 'Respuesta: ' + esc(p.o[p.a]) + '<br>'}
+      ${esc(p.e || '')}
+      ${(g.mode === 'classic' || (g.mode === 'no_fail' && ok)) ? '<div class="mu" style="font-size:12px;margin-top:8px">💡 Toca la pregunta o el botón para continuar</div>' : ''}
+    </div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px">
+      ${!ok ? '<button class="btn" onclick="retryCurrentQuestion()">↺ Intentar de nuevo</button>' : ''}
+      <button class="btn pri" onclick="next()">${last ? 'Ver resultados' : 'Siguiente ›'}</button>
+    </div>`;
+}
+
+function next() {
+  S.g.i++;
+  S.g.i >= S.g.p.length ? results() : question();
+}
+
+async function results() {
+  clearTimerBarLoop();
+  resetNavigationLocks();
+  setPlayingMode(false);
+  closeM();
+  const g = S.g || {};
+  const pc = Math.round((g.s || 0) / Math.max(1, (g.p && g.p.length) || 1) * 100);
+  const bonusXp = g.failedOut ? 0 : 25;
+  if (bonusXp > 0) {
+    awardExperienceXp(bonusXp);
+    registerDailyStreakActivity();
+  }
+  syncPrefsToDrive().catch(() => {});
+
+  const p = pref();
+  const prog = p.progress;
+  const quizId = g.replayId || g.id || (S.lastRoundSnapshot && S.lastRoundSnapshot.replayId) || 'mix_all';
+  const pendingMistakes = Object.keys((p.mistakes && p.mistakes[quizId]) || {}).length;
+  const fallbackQuestions = (Array.isArray(g.p) && g.p.length)
+    ? g.p
+    : ((S.lastRoundSnapshot && Array.isArray(S.lastRoundSnapshot.sourceQuestions)) ? S.lastRoundSnapshot.sourceQuestions : []);
+  const replayKind = g.replayKind || (S.lastRoundSnapshot && S.lastRoundSnapshot.replayKind) || (quizId === 'mix_all' ? 'mix' : 'quiz');
+  const replayTitle = g.replayTitle || g.t || (S.lastRoundSnapshot && S.lastRoundSnapshot.replayTitle) || 'Cuestionario';
+  const replayFolderId = g.replayFolderId || g.folderId || (S.cur && S.cur.id) || (S.lastRoundSnapshot && S.lastRoundSnapshot.replayFolderId) || '';
+  const replayFolderTitle = g.replayFolderTitle || g.folderTitle || (S.cur && S.cur.title) || (S.lastRoundSnapshot && S.lastRoundSnapshot.replayFolderTitle) || 'Carpeta';
+  const replayMode = g.replayMode || g.mode || (S.lastRoundSnapshot && S.lastRoundSnapshot.replayMode) || 'classic';
+
+  S.lastRoundSnapshot = {
+    replayKind,
+    replayId: quizId,
+    replayTitle,
+    replayFolderId,
+    replayFolderTitle,
+    replayMode,
+    sourceQuestions: fallbackQuestions
+  };
+
+  const replayToken = registerReplayPayload(S.lastRoundSnapshot);
+  const backAction = replayFolderId
+    ? `returnFromResults('${esc(replayFolderId)}')`
+    : `returnFromResults('')`;
+
+  let recInfoHtml = '';
+  if (g.mode === 'no_fail' || g.mode === 'rush_bar') {
+    const recRes = updateRecord(g.mode, quizId, g.s || 0);
+    recInfoHtml = `<p style="margin:8px 0 0;color:var(--ok)">🏆 Récord (${g.mode === 'no_fail' ? 'Sin fallos' : 'Barra acelerada'}): <b>${recRes.best}</b> ${recRes.isNewRecord ? '· ¡Nuevo récord! ✨' : ''}</p>`;
+  }
+
+  const headline = g.failedOut
+    ? '💀 Partida terminada'
+    : (pc >= 80 ? '¡Excelente! 🏆' : pc >= 50 ? 'Buen trabajo 👍' : 'Sigue practicando 💪');
+
+  $('#app').innerHTML = `
+    <div class="glass panel" style="text-align:center">
+      <div class="mu">${esc(replayTitle)}</div>
+      <div class="big">${g.s || 0}${g.mode === 'no_fail' ? '' : ' / ' + ((g.p && g.p.length) || 0)}</div>
+      <h2>${headline}</h2>
+      <p class="mu">${g.mode === 'no_fail' ? `Racha lograda: ${g.s || 0} aciertos` : `${pc}% de aciertos · ${g.reviewCount || 0} repasos y ${g.newCount || 0} nuevas`}</p>
+      <p style="margin:8px 0 0;color:var(--ac)">✨ XP ganada: <b>+${(g.xpEarned || 0) + bonusXp} XP</b> · Nivel <b>${prog.level}</b> (${prog.xp} / ${xpRequiredForLevel(prog.level)} XP)</p>
+      ${recInfoHtml}
+      <p class="mu" style="margin-top:6px">📌 Pendientes por dominar en este banco: <b>${pendingMistakes}</b></p>
+      <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:18px">
+        <button type="button" class="btn pri" onclick="replayFromToken('${replayToken}')">Jugar de nuevo</button>
+        <button type="button" class="btn" onclick="${backAction}">Volver</button>
+      </div>
+      ${pendingMistakes > 0 ? `<div style="margin-top:14px"><button type="button" class="chip" onclick="clearQuizMistakes('${esc(quizId)}')">Limpiar historial de errores</button></div>` : ''}
+    </div>`;
+}
+
+async function clearQuizMistakes(fileId) {
+  const p = pref();
+  if (p.mistakes && p.mistakes[fileId]) delete p.mistakes[fileId];
+  updateActiveAccount({ mistakes: p.mistakes });
+  await syncPrefsToDrive();
+  toast('Historial de errores reiniciado');
+  results();
+}
+
+function editFolder(id) {
+  const f = S.folders.find(x => x.id === id);
+  if (!f) return;
+  S.ed = id;
+  const hasImg = Boolean(f.img);
+  modal(`<h2>Editar carpeta</h2>
+    <label>Nombre de la carpeta</label>
+    <input type="text" id="en" value="${esc(f.title)}">
+    <label>Imagen personalizada de la carpeta</label>
+    <input type="file" id="fImgInput" accept="image/*" style="margin:6px 0 10px;width:100%">
+    ${hasImg ? `<div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+      <span class="event-thumb" style="background-image:url(${esc(f.img)})"></span>
+      <button type="button" class="btn" onclick="clearFolderImage()">Quitar imagen de carpeta</button>
+    </div>` : ''}
+    <div style="display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap;margin-top:10px">
+      <button class="btn danger" id="dfb" onclick="delFolder()">Eliminar carpeta</button>
+      <div style="display:flex;gap:10px">
+        <button class="btn" onclick="closeM()">Cancelar</button>
+        <button class="btn pri" id="eb" onclick="saveFolder()">Guardar</button>
+      </div>
+    </div>`);
+
+  $('#fImgInput').onchange = e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const im = new Image();
+      im.onload = () => {
+        const s = Math.min(1, 720 / Math.max(im.width, im.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(im.width * s);
+        c.height = Math.round(im.height * s);
+        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+        const dataUrl = c.toDataURL('image/jpeg', .72);
+        const curName = ($('#en') && $('#en').value.trim()) || f.title;
+        S.folders = (S.folders || []).map(x => x.id === id ? { ...x, img: dataUrl } : x);
+        saveFolderCustom(id, curName, { img: dataUrl });
+        saveDriveCache();
+        toast('Imagen guardada en la carpeta');
+        editFolder(id);
+      };
+      im.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  };
+}
+
+function clearFolderImage() {
+  if (!S.ed) return;
+  const f = S.folders.find(x => x.id === S.ed);
+  if (!f) return;
+  S.folders = (S.folders || []).map(x => x.id === S.ed ? { ...x, img: null } : x);
+  saveFolderCustom(S.ed, f.title, { img: null });
+  saveDriveCache();
+  toast('Imagen de carpeta quitada');
+  editFolder(S.ed);
+}
+
+async function saveFolder() {
+  const n = $('#en').value.trim();
+  if (!n) return;
+  $('#eb').disabled = true;
+  try {
+    const currentObj = S.folders.find(x => x.id === S.ed);
+    const keepImg = currentObj ? currentObj.img : null;
+    try { await gas('renameFolder', { folderId: S.ed, title: n }); } catch (e) {}
+    S.folders = (S.folders || []).map(x => x.id === S.ed ? { ...x, title: n, img: keepImg } : x);
+    saveFolderCustom(S.ed, n, { title: n, img: keepImg });
+    saveDriveCache();
+    closeM();
+    renderHomeView();
+    toast('Carpeta guardada');
+  } catch (e) {
+    err(e);
+    $('#eb').disabled = false;
+  }
+}
+
+async function delFolder() {
+  const f = S.folders.find(x => x.id === S.ed);
+  const folderId = S.ed;
+  if (!folderId) return;
+  $('#dfb').disabled = true;
+  $('#dfb').textContent = 'Eliminando…';
+  try {
+    let deletedFiles = 0;
+    try {
+      const qRes = await gas('listQuizzes', { folderId });
+      const items = (qRes && qRes.quizzes) || [];
+      for (const item of items) {
+        if (item && item.id) {
+          try { await gas('deleteQuiz', { fileId: item.id }); } catch (x) {}
+          deletedFiles++;
+        }
+      }
+    } catch (listErr) {}
+
+    try { await gas('deleteQuiz', { fileId: folderId }); } catch (x) {}
+    S.folders = (S.folders || []).filter(x => x.id !== folderId);
+    if (S.quizCache) delete S.quizCache['list_' + folderId];
+    saveDriveCache();
+    closeM();
+    renderHomeView();
+    toast('Carpeta «' + (f ? f.title : '') + '» eliminada (' + deletedFiles + ' cuestionario' + (deletedFiles === 1 ? '' : 's') + ')');
+  } catch (e) {
+    err(e);
+    if ($('#dfb')) {
+      $('#dfb').disabled = false;
+      $('#dfb').textContent = 'Eliminar carpeta';
+    }
+  }
+}
+
+function editQuiz(id) {
+  const f = S.quizzes.find(x => x.id === id);
+  if (!f) return;
+  S.ed = id;
+  modal(`<h2>Editar cuestionario</h2>
+    <label>Nombre</label>
+    <input type="text" id="en" value="${esc(f.title.replace(/\.quiz\.json$|\.json$|\.txt$|\.md$/i, ''))}">
+    <label>Mover a la carpeta</label>
+    <select id="mv">${S.folders.map(x => '<option value="' + esc(x.id) + '"' + (x.id === S.cur.id ? ' selected' : '') + '>' + esc(x.title) + '</option>').join('')}</select>
+    <div style="display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap;margin-top:10px">
+      <button class="btn danger" id="db" onclick="delQuiz()">Eliminar</button>
+      <div style="display:flex;gap:10px">
+        <button class="btn" onclick="closeM()">Cancelar</button>
+        <button class="btn pri" id="eb" onclick="saveQuiz()">Guardar</button>
+      </div>
+    </div>`);
+}
+
+async function saveQuiz() {
+  const n = $('#en').value.trim().replace(/[\/:*?"<>|]/g, ''), to = $('#mv').value;
+  if (!n) return;
+  $('#eb').disabled = true;
+  const payload = { fileId: S.ed, title: n + '.quiz.json' };
+  if (to !== S.cur.id) payload.targetFolderId = to;
+  try {
+    try { await gas('updateQuiz', payload); } catch (e) {}
+    const fromId = S.cur.id;
+    const oldItem = (S.quizzes || []).find(x => x.id === S.ed);
+    const updatedItem = { ...(oldItem || { id: S.ed }), title: n + '.quiz.json' };
+    if (S.quizCache && S.quizCache['quiz_' + S.ed]) {
+      S.quizCache['quiz_' + S.ed].titulo = n;
+    }
+    if (to === fromId) {
+      S.quizzes = (S.quizzes || []).map(x => x.id === S.ed ? updatedItem : x);
+      if (S.quizCache) S.quizCache['list_' + fromId] = S.quizzes;
+    } else {
+      S.quizzes = (S.quizzes || []).filter(x => x.id !== S.ed);
+      if (S.quizCache) {
+        S.quizCache['list_' + fromId] = S.quizzes;
+        const destList = Array.isArray(S.quizCache['list_' + to]) ? S.quizCache['list_' + to] : [];
+        S.quizCache['list_' + to] = [...destList, updatedItem];
+      }
+    }
+    saveDriveCache();
+    closeM();
+    toast(to !== fromId ? 'Cuestionario movido' : 'Cuestionario actualizado');
+    openFolder(fromId);
+  } catch (e) {
+    err(e);
+    $('#eb').disabled = false;
+  }
+}
+
+async function delQuiz() {
+  $('#db').disabled = true;
+  try {
+    try { await gas('deleteQuiz', { fileId: S.ed }); } catch (e) {}
+    try { localStorage.removeItem(getLevelsStorageKey(S.ed)); } catch (e) {}
+    S.quizzes = (S.quizzes || []).filter(x => x.id !== S.ed);
+    if (S.quizCache) {
+      delete S.quizCache['quiz_' + S.ed];
+      if (S.cur) S.quizCache['list_' + S.cur.id] = S.quizzes;
+    }
+    S.recentQuizzes = (S.recentQuizzes || []).filter(x => x.id !== S.ed);
+    saveDriveCache();
+    closeM();
+    toast('Cuestionario eliminado');
+    if (S.cur) renderFolderView(S.cur.id);
+  } catch (e) {
+    err(e);
+    $('#db').disabled = false;
+  }
+}
+
+async function unlockOrSelectTheme(k) {
+  const thDef = THEMES[k] || THEMES.aurora;
+  const prog = { ...getDefaultProgress(), ...(pref().progress || {}) };
+  const unlocked = new Set(['aurora', ...(prog.unlockedThemes || [])]);
+  const cost = Number(thDef.xpCost || 0);
+
+  if (!unlocked.has(k) && cost > 0) {
+    const currentXp = Number(prog.xp || 0);
+    if (currentXp < cost) {
+      toast(`Necesitas ${cost} XP para desbloquear ${thDef.label} (tienes ${currentXp} XP)`, 3200);
+      return;
+    }
+    prog.xp = currentXp - cost;
+    unlocked.add(k);
+    prog.unlockedThemes = Array.from(unlocked);
+    updateActiveAccount({ t: k, palette: null, progress: prog });
+    applyTheme();
+    await syncPrefsToDrive();
+    toast(`🔓 ¡Tema «${thDef.label}» desbloqueado!`, 2600);
+    settingsModal();
+    return;
+  }
+
+  updateActiveAccount({ t: k, palette: null });
+  applyTheme();
+  const ok = await syncPrefsToDrive();
+  toast(ok ? `Tema «${thDef.label}» guardado en Drive` : `Tema «${thDef.label}» aplicado`);
+  settingsModal();
+}
+
+async function setThemeMode(mode) {
+  const nextMode = mode === 'light' ? 'light' : 'dark';
+  updateActiveAccount({ themeMode: nextMode });
+  applyTheme();
+  const ok = await syncPrefsToDrive();
+  toast(ok ? (nextMode === 'light' ? 'Modo claro guardado' : 'Modo oscuro guardado') : (nextMode === 'light' ? 'Modo claro activo' : 'Modo oscuro activo'), 1800);
+  settingsModal();
+}
+
+async function setBgWithPalette(imgDataUrl, paletteObj) {
+  updateActiveAccount({
+    img: imgDataUrl || null,
+    palette: imgDataUrl ? (paletteObj || null) : null
+  });
+  applyTheme();
+  const ok = await syncPrefsToDrive();
+  toast(imgDataUrl
+    ? (ok ? 'Imagen y colores combinados guardados en Drive' : 'Colores combinados aplicados a tu imagen')
+    : 'Imagen quitada y colores restaurados');
+  settingsModal();
+}
+
+async function saveSettings() {
+  const acc = getActiveAccount();
+  if (!acc) { closeM(); return; }
+  const name = ($('#cfgName').value || '').trim() || acc.name;
+  const gasUrl = cleanScriptUrl($('#cfgUrl').value) || DEFAULT_GAS_URL;
+  updateActiveAccount({ name, gasUrl });
+  await syncPrefsToDrive();
+  closeM();
+  toast('Ajustes guardados');
+  renderHomeView();
+}
+
+/* Gestión de niveles con "Completo" arriba y conservación del archivo original */
+function computeChunkSize(totalQuestions) {
+  if (totalQuestions >= 250) return 50;
+  return 30;
+}
+
+function getLevelsStorageKey(sourceQuizId) {
+  return 'qg_levels_' + getAccountCacheKey() + '_' + sourceQuizId;
+}
+
+function loadSavedLevels(sourceQuizId) {
+  try {
+    const raw = localStorage.getItem(getLevelsStorageKey(sourceQuizId));
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length) return parsed;
+    }
+  } catch (e) {}
+  return null;
+}
+
+function saveLevelsList(sourceQuizId, levelsArr) {
+  try {
+    localStorage.setItem(getLevelsStorageKey(sourceQuizId), JSON.stringify(levelsArr || []));
+  } catch (e) {}
+}
+
+function findLevelsInFolder(folderId, cleanBaseName) {
+  const list = (S.quizCache && Array.isArray(S.quizCache['list_' + folderId])) ? S.quizCache['list_' + folderId] : (S.quizzes || []);
+  const prefix = (cleanBaseName + ' - Nivel ').toLowerCase();
+  return list
+    .filter(item => {
+      const n = String((item && item.title) || '').replace(/\.quiz\.json$|\.json$|\.txt$|\.md$/i, '').toLowerCase();
+      return n.startsWith(prefix);
+    })
+    .sort((a, b) => {
+      const na = parseInt((a.title.match(/nivel\s*(\d+)/i) || [])[1] || '0', 10);
+      const nb = parseInt((b.title.match(/nivel\s*(\d+)/i) || [])[1] || '0', 10);
+      return na - nb;
+    });
+}
+
+async function openQuizLevelsMenu(fileId) {
+  const f = (S.quizzes || []).find(x => x.id === fileId);
+  if (!f) return;
+  const cleanName = f.title.replace(/\.quiz\.json$|\.json$|\.txt$|\.md$/i, '');
+  const folderId = (S.cur && S.cur.id) || '';
+  const folderTitle = (S.cur && S.cur.title) || 'Carpeta';
+
+  let foundLevels = findLevelsInFolder(folderId, cleanName);
+  if (!foundLevels.length) {
+    const localSaved = loadSavedLevels(fileId);
+    if (localSaved && localSaved.length) foundLevels = localSaved;
+  }
+
+  let parsed = S.quizCache && S.quizCache['quiz_' + fileId];
+  if (!parsed) {
+    modal(`<h2>${esc(cleanName)}</h2><p class="mu">Preparando cuestionario completo y niveles…</p>`);
+    try {
+      const res = await gas('readQuiz', { fileId });
+      parsed = parseQuizContent(res);
+    } catch (e) {
+      parsed = await rebuildOriginalQuizFile(fileId, { id: fileId, title: cleanName, folderId, folderTitle }, { silent: true });
+    }
+    if (parsed) {
+      if (!S.quizCache) S.quizCache = {};
+      S.quizCache['quiz_' + fileId] = parsed;
+      saveDriveCache();
+    }
+  }
+
+  const totalQ = (parsed && Array.isArray(parsed.preguntas)) ? parsed.preguntas.length : 0;
+  const chunkSize = computeChunkSize(totalQ);
+  const expectedCount = Math.max(1, Math.ceil(totalQ / chunkSize));
+
+  const fullTok = registerPlayTarget({
+    kind: 'quiz',
+    id: fileId,
+    scopeId: fileId,
+    label: '📦 Completo · ' + cleanName,
+    meta: { id: fileId, title: cleanName, folderId, folderTitle }
+  });
+
+  const fullItemHtml = `
+    <div class="lvl-item full-item" onclick="closeM();openModeSelectorByToken('${fullTok}')">
+      <div style="min-width:0;flex:1">
+        <b>📦 Completo (Archivo original)</b>
+        <div class="mu" style="font-size:12.5px">${esc(cleanName)}${totalQ ? ` · ${totalQ} preguntas` : ''}</div>
+      </div>
+      <span class="mu">Jugar ›</span>
+    </div>`;
+
+  const levelsSubHtml = foundLevels.length
+    ? foundLevels.map((lv, idx) => {
+      const lvTitle = lv.title.replace(/\.quiz\.json$|\.json$|\.txt$|\.md$/i, '');
+      const cachedLv = S.quizCache && S.quizCache['quiz_' + lv.id];
+      const qCount = cachedLv && Array.isArray(cachedLv.preguntas) ? cachedLv.preguntas.length : '';
+      const lvTok = registerPlayTarget({
+        kind: 'quiz',
+        id: lv.id,
+        scopeId: lv.id,
+        label: '🎮 ' + lvTitle,
+        meta: { id: lv.id, title: lvTitle, folderId: folderId, folderTitle: folderTitle }
+      });
+      return `<div class="lvl-item" onclick="closeM();openModeSelectorByToken('${lvTok}')">
+        <div style="min-width:0;flex:1">
+          <b>Nivel ${idx + 1}</b>
+          <div class="mu" style="font-size:12.5px">${esc(lvTitle)}${qCount ? ` · ${qCount} preguntas` : ''}</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px" onclick="event.stopPropagation()">
+          <button type="button" class="lvl-del-btn" title="Eliminar este nivel" onclick="deleteSingleLevel('${esc(fileId)}','${esc(lv.id)}',${JSON.stringify(lvTitle)})">🗑</button>
+          <span class="mu" style="cursor:pointer" onclick="closeM();openModeSelectorByToken('${lvTok}')">Jugar ›</span>
+        </div>
+      </div>`;
+    }).join('')
+    : `<p class="mu" style="margin:6px 0 0">Aún no hay subniveles creados. Puedes crearlos cuando quieras.</p>`;
+
+  const recreateLabel = foundLevels.length ? '🔄 Recrear niveles al azar' : '⚡ Crear niveles al azar';
+  const deleteAllBtn = foundLevels.length
+    ? `<button type="button" class="btn danger" id="delAllLvlsBtn" onclick="deleteAllLevelsForQuiz('${esc(fileId)}')">🗑 Eliminar niveles</button>`
+    : '';
+
+  modal(`<h2>☰ ${esc(cleanName)}</h2>
+    <p class="mu" style="margin-bottom:8px">Banco total: <b>${totalQ} preguntas</b> · Bloques de <b>${chunkSize}</b> preguntas (${expectedCount} nivel${expectedCount === 1 ? '' : 'es'}).</p>
+    <div class="lvl-list">
+      ${fullItemHtml}
+      ${levelsSubHtml}
+    </div>
+    <div style="display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap;margin-top:16px">
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn bulk" id="splitBtn" onclick="createLevelsForQuiz('${esc(fileId)}')">${recreateLabel}</button>
+        <button type="button" class="btn" id="rebuildBtn" onclick="rebuildOriginalQuizFile('${esc(fileId)}',{id:'${esc(fileId)}',title:${JSON.stringify(cleanName)},folderId:'${esc(folderId)}',folderTitle:${JSON.stringify(folderTitle)}}).then(()=>openQuizLevelsMenu('${esc(fileId)}'))">🧩 Reconstruir original</button>
+        ${deleteAllBtn}
+      </div>
+      <button type="button" class="btn" onclick="closeM()">Cerrar</button>
+    </div>`);
+}
+
+async function removeLevelRecordsAndCache(sourceQuizId, levelIdsToRemove, folderId) {
+  const idSet = new Set(levelIdsToRemove || []);
+  const prevList = Array.isArray(S.quizCache && S.quizCache['list_' + folderId]) ? S.quizCache['list_' + folderId] : (S.quizzes || []);
+  const filteredList = prevList.filter(item => item && !idSet.has(item.id));
+  if (!S.quizCache) S.quizCache = {};
+  S.quizCache['list_' + folderId] = filteredList;
+  for (const lid of idSet) {
+    delete S.quizCache['quiz_' + lid];
+  }
+  if (S.cur && S.cur.id === folderId) S.quizzes = filteredList;
+
+  const currentSaved = loadSavedLevels(sourceQuizId) || [];
+  const remainingSaved = currentSaved.filter(item => item && !idSet.has(item.id));
+  if (remainingSaved.length) {
+    saveLevelsList(sourceQuizId, remainingSaved);
+  } else {
+    try { localStorage.removeItem(getLevelsStorageKey(sourceQuizId)); } catch (e) {}
+  }
+  S.recentQuizzes = (S.recentQuizzes || []).filter(r => r && !idSet.has(r.id));
+  saveDriveCache();
+}
+
+async function deleteSingleLevel(sourceQuizId, levelId, levelLabel = 'Nivel') {
+  const f = (S.quizzes || []).find(x => x.id === sourceQuizId);
+  if (!f) return;
+  const folderId = (S.cur && S.cur.id) || '';
+
+  try {
+    if (levelId && String(levelId).indexOf('local_lvl_') !== 0 && String(levelId).indexOf('demo_') !== 0) {
+      try { await gas('deleteQuiz', { fileId: levelId }); } catch (e) {}
+    }
+    await removeLevelRecordsAndCache(sourceQuizId, [levelId], folderId);
+    toast('«' + levelLabel + '» eliminado.', 2200);
+    if (S.cur && S.cur.id === folderId) renderFolderView(folderId);
+    await openQuizLevelsMenu(sourceQuizId);
+  } catch (e) {
+    err(e);
+  }
+}
+
+async function deleteAllLevelsForQuiz(sourceQuizId) {
+  const f = (S.quizzes || []).find(x => x.id === sourceQuizId);
+  if (!f) return;
+  const cleanName = f.title.replace(/\.quiz\.json$|\.json$|\.txt$|\.md$/i, '');
+  const folderId = (S.cur && S.cur.id) || '';
+  const levels = getQuizLevelsForFile(sourceQuizId, folderId, cleanName);
+  if (!levels.length) {
+    toast('No hay niveles creados para eliminar');
+    return;
+  }
+
+  const btn = $('#delAllLvlsBtn');
+  if (btn) { btn.disabled = true; btn.textContent = 'Eliminando…'; }
+
+  try {
+    for (const lv of levels) {
+      if (lv && lv.id && String(lv.id).indexOf('local_lvl_') !== 0 && String(lv.id).indexOf('demo_') !== 0) {
+        try { await gas('deleteQuiz', { fileId: lv.id }); } catch (e) {}
+      }
+    }
+    await removeLevelRecordsAndCache(sourceQuizId, levels.map(x => x.id), folderId);
+    toast('Niveles eliminados. El archivo original se conserva intacto.', 2600);
+    if (S.cur && S.cur.id === folderId) renderFolderView(folderId);
+    await openQuizLevelsMenu(sourceQuizId);
+  } catch (e) {
+    err(e);
+    if (btn) { btn.disabled = false; btn.textContent = '🗑 Eliminar niveles'; }
+  }
+}
+
+async function createLevelsForQuiz(fileId) {
+  const f = (S.quizzes || []).find(x => x.id === fileId);
+  if (!f) return;
+  const cleanName = f.title.replace(/\.quiz\.json$|\.json$|\.txt$|\.md$/i, '');
+  const folderId = (S.cur && S.cur.id) || '';
+
+  let parsed = S.quizCache && S.quizCache['quiz_' + fileId];
+  if (!parsed) {
+    try {
+      const res = await gas('readQuiz', { fileId });
+      parsed = parseQuizContent(res);
+    } catch (e) {
+      parsed = await rebuildOriginalQuizFile(fileId, { id: fileId, title: cleanName, folderId, folderTitle: (S.cur && S.cur.title) || 'Carpeta' }, { silent: true });
+    }
+  }
+  if (!parsed || !Array.isArray(parsed.preguntas) || !parsed.preguntas.length) {
+    return toast('No hay preguntas suficientes para dividir en niveles');
+  }
+
+  const btn = $('#splitBtn');
+  if (btn) { btn.disabled = true; btn.textContent = 'Creando niveles…'; }
+
+  try {
+    const originalSnapshot = { titulo: cleanName, preguntas: parsed.preguntas.map(item => ({ ...item, q: cleanQuestionText(item.q) })) };
+    if (!S.quizCache) S.quizCache = {};
+    S.quizCache['quiz_' + fileId] = originalSnapshot;
+
+    const shuffledPool = shuffle(originalSnapshot.preguntas);
+    const chunkSize = computeChunkSize(shuffledPool.length);
+    const createdItems = [];
+
+    for (let idx = 0; idx < shuffledPool.length; idx += chunkSize) {
+      const levelNum = Math.floor(idx / chunkSize) + 1;
+      const slice = shuffledPool.slice(idx, idx + chunkSize);
+      const levelTitle = `${cleanName} - Nivel ${levelNum}`;
+      const payloadObj = { titulo: levelTitle, preguntas: slice };
+
+      let savedId = 'local_lvl_' + Date.now() + '_' + levelNum + '_' + Math.random().toString(36).slice(2, 6);
+      if (String(folderId || '').indexOf('demo_') !== 0) {
+        try {
+          const saved = await gas('saveQuiz', {
+            folderId,
+            title: levelTitle + '.quiz.json',
+            content: JSON.stringify(payloadObj)
+          });
+          if (saved && (saved.id || saved.fileId)) savedId = saved.id || saved.fileId;
+        } catch (saveErr) {}
+      }
+
+      S.quizCache['quiz_' + savedId] = payloadObj;
+      createdItems.push({ id: savedId, title: levelTitle + '.quiz.json' });
+    }
+
+    const prevList = Array.isArray(S.quizCache['list_' + folderId]) ? S.quizCache['list_' + folderId] : (S.quizzes || []);
+    const lvlPrefix = (cleanName + ' - Nivel ').toLowerCase();
+    const withoutOldLevels = prevList.filter(item => {
+      const n = String((item && item.title) || '').replace(/\.quiz\.json$|\.json$|\.txt$|\.md$/i, '').toLowerCase();
+      return !n.startsWith(lvlPrefix);
+    });
+    const hasOriginalInList = withoutOldLevels.some(item => item && item.id === fileId);
+    const baseList = hasOriginalInList ? withoutOldLevels : [{ id: fileId, title: cleanName + '.quiz.json' }, ...withoutOldLevels];
+    const mergedList = [...baseList, ...createdItems];
+
+    S.quizCache['list_' + folderId] = mergedList;
+    if (S.cur && S.cur.id === folderId) S.quizzes = mergedList;
+    saveLevelsList(fileId, createdItems);
+    saveDriveCache();
+
+    toast(`✅ ${createdItems.length} nivel${createdItems.length === 1 ? '' : 'es'} creado${createdItems.length === 1 ? '' : 's'} (original conservado).`, 2800);
+    if (S.cur && S.cur.id === folderId) renderFolderView(folderId);
+    await openQuizLevelsMenu(fileId);
+  } catch (e) {
+    err(e);
+    if (btn) { btn.disabled = false; btn.textContent = '⚡ Crear niveles al azar'; }
+  }
+}
+
+/* Acceso Maestro con PIN 0104 (sin mostrar el PIN en la interfaz) */
+function openMasterGate() {
+  if (S.masterUnlocked) {
+    openMasterManagerModal();
+    return;
+  }
+  modal(`<h2>Maestro</h2>
+    <p class="mu" style="margin-bottom:10px">Ingresa el PIN de acceso para gestionar eventos.</p>
+    <label>PIN</label>
+    <input type="password" id="masterPinInput" inputmode="numeric" autocomplete="off" placeholder="••••" onkeydown="if(event.key==='Enter')verifyMasterPin()">
+    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:8px">
+      <button type="button" class="btn" onclick="settingsModal()">Volver</button>
+      <button type="button" class="btn pri" onclick="verifyMasterPin()">Entrar</button>
+    </div>`);
+  setTimeout(() => { if ($('#masterPinInput')) $('#masterPinInput').focus(); }, 50);
+}
+
+function verifyMasterPin() {
+  const val = (($('#masterPinInput') && $('#masterPinInput').value) || '').trim();
+  if (val === MASTER_PIN) {
+    S.masterUnlocked = true;
+    openMasterManagerModal();
+  } else {
+    toast('PIN incorrecto', 2000);
+  }
+}
+
+function openMasterManagerModal() {
+  const prog = { ...getDefaultProgress(), ...(pref().progress || {}) };
+  const events = Array.isArray(prog.events) ? prog.events : [];
+  const defaultDate = getTodayIsoDate();
+
+  const eventsListHtml = events.length
+    ? `<div class="lvl-list" style="margin-bottom:16px">
+        ${events.map((ev, idx) => `
+          <div class="event-card">
+            <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1">
+              <span class="event-thumb" style="${ev.img ? `background-image:url(${esc(ev.img)})` : ''}"></span>
+              <div style="min-width:0">
+                <b>${esc(ev.name || 'Evento')}</b>
+                <div class="mu" style="font-size:12px">Fecha: ${esc(ev.date || '')} · Activo 2 días antes hasta 1 día después</div>
+              </div>
+            </div>
+            <button type="button" class="lvl-del-btn" title="Eliminar evento" onclick="deleteMasterEvent(${idx})">🗑</button>
+          </div>`).join('')}
+      </div>`
+    : `<p class="mu" style="margin-bottom:14px">No hay eventos registrados todavía.</p>`;
+
+  modal(`<h2>Maestro · Eventos</h2>
+    <p class="mu" style="margin-bottom:12px">Cada evento se aplica automáticamente 2 días antes de la fecha y finaliza 1 día después.</p>
+    ${eventsListHtml}
+    <label>Nombre del día</label>
+    <input type="text" id="evName" placeholder="Ej. Día de la Ciencia">
+    <label>Fecha del evento</label>
+    <input type="date" id="evDate" value="${esc(defaultDate)}">
+    <label>Imagen del tema del evento</label>
+    <input type="file" id="evFile" accept="image/*" style="margin:6px 0 12px;width:100%">
+    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:8px">
+      <button type="button" class="btn" onclick="settingsModal()">Volver</button>
+      <button type="button" class="btn pri" id="evSaveBtn" onclick="saveMasterEvent()">Guardar evento</button>
+    </div>`);
+}
+
+function saveMasterEvent() {
+  const name = (($('#evName') && $('#evName').value) || '').trim();
+  const date = (($('#evDate') && $('#evDate').value) || '').trim();
+  const fileInput = $('#evFile');
+  const file = fileInput && fileInput.files && fileInput.files[0];
+
+  if (!name) return toast('Escribe el nombre del día');
+  if (!date) return toast('Selecciona la fecha del evento');
+
+  const commitEvent = (imgDataUrl, paletteObj) => {
+    const prog = { ...getDefaultProgress(), ...(pref().progress || {}) };
+    const list = Array.isArray(prog.events) ? [...prog.events] : [];
+    list.push({
+      id: 'ev_' + Date.now(),
+      name,
+      date,
+      img: imgDataUrl || null,
+      palette: paletteObj || null
+    });
+    prog.events = list;
+    updateActiveAccount({ progress: prog });
+    checkDailyDateAndEvents();
+    applyTheme();
+    syncPrefsToDrive().catch(() => {});
+    toast('Evento guardado');
+    openMasterManagerModal();
+  };
+
+  if (!file) {
+    commitEvent(null, null);
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = () => {
+    const im = new Image();
+    im.onload = () => {
+      const s = Math.min(1, 1280 / Math.max(im.width, im.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(im.width * s);
+      c.height = Math.round(im.height * s);
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      const dataUrl = c.toDataURL('image/jpeg', .72);
+      const pal = extractHarmoniousPaletteFromImage(im, pref().themeMode === 'light');
+      commitEvent(dataUrl, pal);
+    };
+    im.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function deleteMasterEvent(idx) {
+  const prog = { ...getDefaultProgress(), ...(pref().progress || {}) };
+  const list = Array.isArray(prog.events) ? [...prog.events] : [];
+  if (idx < 0 || idx >= list.length) return;
+  list.splice(idx, 1);
+  prog.events = list;
+  updateActiveAccount({ progress: prog });
+  checkDailyDateAndEvents();
+  applyTheme();
+  syncPrefsToDrive().catch(() => {});
+  toast('Evento eliminado');
+  openMasterManagerModal();
+}
+
+function settingsModal() {
+  const acc = getActiveAccount();
+  if (!acc) return;
+  const p = pref();
+  const cur = p.t || 'aurora';
+  const modeKey = p.themeMode === 'light' ? 'light' : 'dark';
+  const pal = p.palette;
+  const prog = p.progress;
+  const unlocked = new Set(['aurora', ...(prog.unlockedThemes || [])]);
+  const curXp = Number(prog.xp || 0);
+  const curLvl = Math.max(1, Number(prog.level) || 1);
+
+  const paletteBar = pal ? `
+    <label>Tonos combinados con tu imagen actual</label>
+    <div class="palette-preview">
+      <span class="swatch" style="background:${esc(pal.c1)}" title="Tono principal"></span>
+      <span class="swatch" style="background:${esc(pal.c2)}" title="Tono complementario"></span>
+      <span class="swatch" style="background:${esc(pal.c3)}" title="Tono de acento"></span>
+      <span class="swatch" style="background:${esc(pal.bg)}" title="Fondo armonizado"></span>
+      <span class="mu" style="font-size:12px">Adaptado automáticamente</span>
+    </div>` : '';
+
+  const themesShopHtml = Object.keys(THEMES).map(k => {
+    const thDef = THEMES[k];
+    const thTone = thDef[modeKey] || thDef.dark;
+    const isUnlocked = unlocked.has(k) || Number(thDef.xpCost || 0) === 0;
+    const isSelected = !pal && k === cur;
+    const cost = Number(thDef.xpCost || 0);
+
+    return `<div class="theme-shop-card" style="border-color:${isSelected ? 'var(--ac)' : 'var(--gb)'}">
+      <div class="theme-shop-top">
+        <div style="display:flex;align-items:center;gap:10px">
+          <span class="swatch" style="background:linear-gradient(135deg,${thTone.c1},${thTone.c2},${thTone.c3})"></span>
+          <div>
+            <b>${esc(thDef.label)}</b>
+            <div class="mu" style="font-size:12px">${isUnlocked ? (isSelected ? 'Activo' : 'Desbloqueado') : `Requiere ${cost} XP`}</div>
+          </div>
+        </div>
+        <button type="button" class="btn ${isSelected ? 'pri' : ''}" style="padding:6px 14px;font-size:13px" onclick="unlockOrSelectTheme('${k}')">
+          ${isUnlocked ? (isSelected ? 'Usando' : 'Aplicar') : `Desbloquear (${cost} XP)`}
+        </button>
+      </div>
+    </div>`;
+  }).join('');
+
+  modal(`<h2>Configuración</h2>
+    <div class="mu" style="margin-bottom:12px">Nivel <b>${curLvl}</b> · Experiencia disponible: <b>${curXp} XP</b></div>
+
+    <label>Modo de tema</label>
+    <div class="theme-mode-row" style="margin:6px 0 14px">
+      <button type="button" class="btn ${modeKey === 'dark' ? 'pri' : ''}" onclick="setThemeMode('dark')">🌙 Modo oscuro</button>
+      <button type="button" class="btn ${modeKey === 'light' ? 'pri' : ''}" onclick="setThemeMode('light')">☀️ Modo claro</button>
+    </div>
+
+    <label>Temas (desbloqueables con XP · cada uno con claro y oscuro)</label>
+    <div class="theme-shop-grid">${themesShopHtml}</div>
+
+    <label>Vista de carpetas (iconos)</label>
+    <div style="margin:6px 0 14px">${renderViewSwitcherHtml()}</div>
+
+    <label>Imagen de fondo (adapta los colores automáticamente)</label>
+    <input type="file" id="bgf" accept="image/*" style="margin:6px 0 10px;width:100%">
+    ${paletteBar}
+
+    <div style="margin-bottom:14px">
+      <button type="button" class="btn bulk" style="width:100%" onclick="openMasterGate()">Maestro</button>
+    </div>
+
+    <details style="margin-bottom:14px">
+      <summary class="mu" style="cursor:pointer">⚙️ Perfil y enlace de sincronización</summary>
+      <div style="margin-top:10px">
+        <label>Nombre</label>
+        <input type="text" id="cfgName" value="${esc(acc.name)}">
+        <label>Enlace Google Apps Script (/exec)</label>
+        <input type="url" id="cfgUrl" value="${esc(p.gasUrl)}">
+      </div>
+    </details>
+
+    <div style="display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap">
+      <button type="button" class="btn" onclick="setBgWithPalette(null,null)">Quitar imagen</button>
+      <div style="display:flex;gap:10px">
+        <button type="button" class="btn" onclick="closeM()">Cerrar</button>
+        <button type="button" class="btn pri" onclick="saveSettings()">Guardar</button>
+      </div>
+    </div>`);
+
+  $('#bgf').onchange = e => {
+    const f = e.target.files[0];
+    if (!f) return;
+    const r = new FileReader();
+    r.onload = () => {
+      const im = new Image();
+      im.onload = () => {
+        const s = Math.min(1, 1280 / Math.max(im.width, im.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(im.width * s);
+        c.height = Math.round(im.height * s);
+        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+        const dataUrl = c.toDataURL('image/jpeg', .72);
+        const extracted = extractHarmoniousPaletteFromImage(im, pref().themeMode === 'light');
+        setBgWithPalette(dataUrl, extracted);
+      };
+      im.src = r.result;
+    };
+    r.readAsDataURL(f);
+  };
+}
+
+function bootQuizGlassApp() {
+  try {
+    hydrateLocalStateIfNeeded();
+    checkDailyDateAndEvents();
+    applyTheme();
+    renderHomeView();
+  } catch (e) {}
+  init();
+}
+
+window.addEventListener('error', function (ev) {
+  const app = document.getElementById('app');
+  if (app && !app.textContent.trim()) {
+    try {
+      hydrateLocalStateIfNeeded();
+      applyTheme();
+      renderHomeView();
+    } catch (e) {
+      app.innerHTML = '<div class="glass panel"><h2>Error al iniciar</h2><p class="mu">' + String((ev && ev.message) || 'Error de script') + '</p><button class="btn pri" onclick="location.reload()">Recargar</button></div>';
+    }
+  }
+});
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', bootQuizGlassApp);
+} else {
+  bootQuizGlassApp();
+}
+</script>
+</body>
+</html>
